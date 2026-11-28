@@ -2,7 +2,7 @@ import { pool } from "../../config/db.js";
 import { buildInsert, buildUpdate } from "../../utils/sql.helpers.js";
 
 const TABLE = "users";
-const SAFE_COLUMNS = "id, email, role, is_active, created_at, updated_at";
+const SAFE_COLUMNS = "id, email, role, is_active, name, avatar_url, created_at, updated_at";
 
 export const create = async (data) => {
   const query = buildInsert(TABLE, data);

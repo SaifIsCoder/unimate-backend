@@ -11,6 +11,7 @@ import {
   listQuery,
   idParams,
   updateUserBody,
+  updateMeBody,
 } from "./user.validation.js";
 
 const router = express.Router();
@@ -19,6 +20,7 @@ router.use(authMiddleware);
 
 // Self-access: any authenticated
 router.get("/me", validate({ query: emptyQuery }), asyncHandler(controller.getMe));
+router.patch("/me", validate({ query: emptyQuery, body: updateMeBody }), asyncHandler(controller.updateMe));
 
 // Admin & Super Admin routes
 router.use(roleMiddleware([ADMIN, SUPER_ADMIN]));

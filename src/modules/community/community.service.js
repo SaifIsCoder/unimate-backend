@@ -85,7 +85,7 @@ export const getPosts = async (query, user) => {
 
   const { page, limit, offset } = getPagination(query);
 
-  const result = await communityRepo.getPostsByDepartment(department, limit, offset);
+  const result = await communityRepo.getPostsByDepartment(department, limit, offset, user.id);
   return result;
 };
 

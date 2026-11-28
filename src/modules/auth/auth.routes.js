@@ -21,8 +21,14 @@ const loginLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    status: 429,
-    message: "Too many login attempts from this IP, please try again after 15 minutes",
+    success: false,
+    error: {
+      message: "Too many login attempts from this IP, please try again after 15 minutes",
+      type: "RateLimitError",
+    },
+  },
+  handler: (req, res, next, options) => {
+    return res.status(options.statusCode || 429).json(options.message);
   },
 });
 

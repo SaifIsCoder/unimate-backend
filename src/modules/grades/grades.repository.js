@@ -84,6 +84,7 @@ export const findTranscriptDataForStudent = async (studentId, client = pool) => 
       g.*, 
       co.id AS offering_id,
       co.semester,
+      c.id AS course_id,
       c.code AS course_code,
       c.title AS course_title,
       c.credit_hours,
@@ -91,10 +92,13 @@ export const findTranscriptDataForStudent = async (studentId, client = pool) => 
       co.mid_weight,
       co.sessional_weight,
       co.final_weight,
-      co.practical_weight
+      co.practical_weight,
+      COALESCE(u_t.name, split_part(u_t.email, '@', 1)) AS teacher_name
     FROM enrollments e
     JOIN course_offerings co ON co.id = e.offering_id
     JOIN courses c ON c.id = co.course_id
+    LEFT JOIN teachers t ON t.id = co.teacher_id
+    LEFT JOIN users u_t ON u_t.id = t.user_id
     LEFT JOIN ${TABLE} g ON g.enrollment_id = e.id
     WHERE e.student_id = $1 AND e.status = 'enrolled'
   `;

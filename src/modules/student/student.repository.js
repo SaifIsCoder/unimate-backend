@@ -13,30 +13,91 @@ export const createWithClient = async (client, data) => {
   const result = await client.query(query.text, query.values);
   return result.rows[0];
 };
-export const findAll = async (limit = 20, offset = 0, departmentId = null, client = pool) => {
-  const values = [limit, offset];
-  let whereClause = "";
+export const findAll = async (limit = 20, offset = 0, filters = {}, client = pool) => {
+  const filterObj = typeof filters === "object" && filters !== null ? filters : { department_id: filters };
+  const values = [];
+  const whereClauses = [];
 
-  if (departmentId !== null && departmentId !== undefined) {
-    whereClause = "WHERE s.department_id = $3";
-    values.push(departmentId);
+  if (filterObj.department_id !== undefined && filterObj.department_id !== null && filterObj.department_id !== "") {
+    values.push(filterObj.department_id);
+    whereClauses.push(`s.department_id = $${values.length}`);
   }
 
+  if (filterObj.batch !== undefined && filterObj.batch !== null && filterObj.batch !== "") {
+    values.push(filterObj.batch);
+    whereClauses.push(`s.batch = $${values.length}`);
+  }
+
+  if (filterObj.semester !== undefined && filterObj.semester !== null && filterObj.semester !== "") {
+    const semNum = parseInt(filterObj.semester, 10);
+    if (!isNaN(semNum)) {
+      values.push(semNum);
+      const sIdx = values.length;
+      whereClauses.push(`(s.current_semester = $${sIdx} OR EXISTS (
+        SELECT 1 FROM enrollments e JOIN course_offerings co ON co.id = e.offering_id WHERE e.student_id = s.id AND co.semester ILIKE '%' || $${sIdx} || '%'
+      ))`);
+    } else {
+      values.push(`%${filterObj.semester}%`);
+      whereClauses.push(`EXISTS (
+        SELECT 1 FROM enrollments e JOIN course_offerings co ON co.id = e.offering_id WHERE e.student_id = s.id AND co.semester ILIKE $${values.length}
+      )`);
+    }
+  }
+
+  if (filterObj.is_active !== undefined && filterObj.is_active !== null && filterObj.is_active !== "" && filterObj.is_active !== "all") {
+    const isActive = filterObj.is_active === true || filterObj.is_active === "true";
+    values.push(isActive);
+    whereClauses.push(`u.is_active = $${values.length}`);
+  }
+
+  if (filterObj.search && filterObj.search.trim()) {
+    values.push(`%${filterObj.search.trim()}%`);
+    const sIdx = values.length;
+    whereClauses.push(`(s.roll_number ILIKE $${sIdx} OR u.email ILIKE $${sIdx} OR u.name ILIKE $${sIdx} OR d.name ILIKE $${sIdx} OR d.code ILIKE $${sIdx})`);
+  }
+
+  const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
+
+  // Sorting
+  let orderBy = "ORDER BY s.id DESC";
+  const sortOrder = (filterObj.sortOrder || "ASC").toUpperCase() === "DESC" ? "DESC" : "ASC";
+  if (filterObj.sortBy === "roll_number") {
+    orderBy = `ORDER BY s.roll_number ${sortOrder}`;
+  } else if (filterObj.sortBy === "name") {
+    orderBy = `ORDER BY u.name ${sortOrder} NULLS LAST`;
+  } else if (filterObj.sortBy === "email") {
+    orderBy = `ORDER BY u.email ${sortOrder}`;
+  } else if (filterObj.sortBy === "batch") {
+    orderBy = `ORDER BY s.batch ${sortOrder} NULLS LAST`;
+  } else if (filterObj.sortBy === "department") {
+    orderBy = `ORDER BY d.name ${sortOrder} NULLS LAST`;
+  } else if (filterObj.sortBy === "current_semester") {
+    orderBy = `ORDER BY s.current_semester ${sortOrder} NULLS LAST`;
+  } else if (filterObj.sortBy === "created_at") {
+    orderBy = `ORDER BY s.created_at ${sortOrder}`;
+  }
+
+  const limitIdx = values.length + 1;
+  const offsetIdx = values.length + 2;
+  values.push(limit, offset);
+
   const result = await client.query(
-    `SELECT s.*, u.email, u.role, d.name AS department_name, d.code AS department_code
+    `SELECT s.*, u.name, u.email, u.role, u.is_active, u.avatar_url, d.name AS department_name, d.code AS department_code
      FROM students s
      JOIN users u ON u.id = s.user_id
      LEFT JOIN departments d ON d.id = s.department_id
      ${whereClause}
-     ORDER BY s.id DESC
-     LIMIT $1 OFFSET $2`,
+     ${orderBy}
+     LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
      values
   );
   
-  const countQuery = departmentId
-    ? `SELECT COUNT(*)::int as total FROM students s WHERE s.department_id = $1`
-    : `SELECT COUNT(*)::int as total FROM students`;
-  const countValues = departmentId ? [departmentId] : [];
+  const countValues = values.slice(0, values.length - 2);
+  const countQuery = `SELECT COUNT(*)::int as total
+     FROM students s
+     JOIN users u ON u.id = s.user_id
+     LEFT JOIN departments d ON d.id = s.department_id
+     ${whereClause}`;
 
   const countResult = await client.query(countQuery, countValues);
   const total = countResult.rows[0].total;
@@ -46,14 +107,27 @@ export const findAll = async (limit = 20, offset = 0, departmentId = null, clien
     meta: {
       total,
       limit,
-      page: Math.floor(offset / limit) + 1
+      page: Math.floor(offset / limit) + 1,
+      totalPages: Math.ceil(total / limit) || 1,
     }
   };
 };
 
+export const getDistinctBatches = async (client = pool) => {
+  const result = await client.query(
+    "SELECT DISTINCT batch FROM students WHERE batch IS NOT NULL ORDER BY batch DESC"
+  );
+  return result.rows.map((r) => r.batch);
+};
+
+export const getStudentFilters = async (client = pool) => {
+  const batches = await getDistinctBatches(client);
+  return { batches };
+};
+
 export const findById = async (id, client = pool) => {
   const result = await client.query(
-    `SELECT s.*, u.email, u.role, d.name AS department_name, d.code AS department_code
+    `SELECT s.*, u.name, u.email, u.role, u.is_active, u.avatar_url, d.name AS department_name, d.code AS department_code
      FROM students s
      JOIN users u ON u.id = s.user_id
      LEFT JOIN departments d ON d.id = s.department_id
@@ -65,7 +139,11 @@ export const findById = async (id, client = pool) => {
 
 export const findByUserId = async (userId, client = pool) => {
   const result = await client.query(
-    `SELECT * FROM ${TABLE} WHERE user_id = $1`,
+    `SELECT s.*, u.name, u.email, u.role, u.is_active, u.avatar_url, d.name AS department_name, d.code AS department_code
+     FROM students s
+     JOIN users u ON u.id = s.user_id
+     LEFT JOIN departments d ON d.id = s.department_id
+     WHERE s.user_id = $1`,
     [userId],
   );
   return result.rows[0] || null;
@@ -88,10 +166,17 @@ export const update = async (id, data, client = pool) => {
 
 export const getEnrollments = async (studentId, client = pool) => {
   const result = await client.query(
-    `SELECT e.*, co.semester, co.section, c.id AS course_id, c.code AS course_code, c.title AS course_title
+    `SELECT e.*, co.semester, co.section,
+            co.mid_weight, co.sessional_weight, co.final_weight, co.practical_weight,
+            c.id AS course_id, c.code AS course_code, c.title AS course_title,
+            c.credit_hours,
+            t.id AS teacher_id, u.email AS teacher_email,
+            COALESCE(u.name, split_part(u.email, '@', 1)) AS teacher_name
      FROM enrollments e
      JOIN course_offerings co ON co.id = e.offering_id
      JOIN courses c ON c.id = co.course_id
+     LEFT JOIN teachers t ON t.id = co.teacher_id
+     LEFT JOIN users u ON u.id = t.user_id
      WHERE e.student_id = $1
      ORDER BY e.id DESC`,
     [studentId],

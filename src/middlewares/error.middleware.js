@@ -43,12 +43,15 @@ export default (err, req, res, next) => {
     logger.warn(logContext, `[${req.method}] ${req.originalUrl} - ${statusCode}: ${err.message}`);
   }
 
+  const defaultType = statusCode === 404 ? "NOT_FOUND" : (isOperational ? "OperationalError" : "InternalError");
+  const type = err.type || defaultType;
+
   // Never expose DB error codes or stack traces in production responses
   return sendError(
     res,
     message,
     statusCode,
-    isOperational ? "OperationalError" : "InternalError",
+    type,
     // Only expose error code in development
     env.isProduction ? undefined : err.code
   );

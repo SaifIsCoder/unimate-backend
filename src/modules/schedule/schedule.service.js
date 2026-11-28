@@ -5,6 +5,7 @@ import * as offeringRepository from "../offering/offering.repository.js";
 import * as studentRepository from "../student/student.repository.js";
 import * as teacherRepository from "../teacher/teacher.repository.js";
 import * as authHelpers from "../../utils/auth.helpers.js";
+import * as academicRules from "../../utils/academic-rules.js";
 
 // Validation Helper
 const assertOfferingExists = async (offeringId, client) => {
@@ -30,13 +31,16 @@ export const createSchedule = async (payload, user) => {
   return withTransaction(async (client) => {
     const offering = await assertOwnsOffering(payload.offering_id, user, client);
 
+    // 0. Validate time format and ordering (start_time < end_time)
+    const timeCheck = academicRules.validateTimeSlot(payload.start_time, payload.end_time);
+    if (!timeCheck.isValid) {
+      throw new AppError(timeCheck.error, 400);
+    }
+
     // 1. Basic overlap check for this offering
     const existingSchedules = await scheduleRepository.findSchedulesByOffering(payload.offering_id, client);
-    const hasOverlap = existingSchedules.some(
-      (sch) =>
-        sch.day_of_week === payload.day_of_week &&
-        sch.start_time < payload.end_time &&
-        sch.end_time > payload.start_time
+    const hasOverlap = existingSchedules.some((sch) =>
+      academicRules.detectScheduleConflict(sch, payload)
     );
 
     if (hasOverlap) {
@@ -115,6 +119,14 @@ export const createException = async (payload, user) => {
       }
     }
 
+    // Validate new time slot if specified
+    if (payload.new_start_time && payload.new_end_time) {
+      const timeCheck = academicRules.validateTimeSlot(payload.new_start_time, payload.new_end_time);
+      if (!timeCheck.isValid) {
+        throw new AppError(timeCheck.error, 400);
+      }
+    }
+
     return scheduleRepository.createException(payload, client);
   });
 };
@@ -187,6 +199,43 @@ export const getTeacherSchedules = async (userId) => {
 
 // ── Mobile Student Schedules ─────────────────────────────────────────────────────
 
+export const getStudentSchedulesByStudentId = async (studentId) => {
+  const student = await studentRepository.findById(studentId);
+  if (!student) {
+    throw new AppError("Student not found", 404);
+  }
+
+  const schedules = await scheduleRepository.findSchedulesByStudent(studentId);
+  const exceptions = await scheduleRepository.findExceptionsByStudent(studentId);
+  const days = schedules.reduce((acc, schedule) => {
+    if (!acc[schedule.day_of_week]) {
+      acc[schedule.day_of_week] = [];
+    }
+
+    const matchingExceptions = exceptions.filter(
+      (exception) => String(exception.schedule_id) === String(schedule.schedule_id)
+    );
+
+    acc[schedule.day_of_week].push({
+      schedule_id: schedule.schedule_id,
+      offering_id: schedule.offering_id,
+      course_id: schedule.course_id,
+      course_code: schedule.course_code,
+      course_title: schedule.course_title,
+      section: schedule.section,
+      teacher_email: schedule.teacher_email,
+      room: schedule.room,
+      start_time: schedule.start_time,
+      end_time: schedule.end_time,
+      exceptions: matchingExceptions,
+    });
+
+    return acc;
+  }, {});
+
+  return { days, exceptions };
+};
+
 export const getStudentSchedules = async (userId) => {
   const student = await studentRepository.findByUserId(userId);
   if (!student) {
@@ -221,11 +270,58 @@ export const getStudentSchedules = async (userId) => {
     return acc;
   }, {});
 
-  return { days, exceptions };
-};
+  const schedulesList = schedules.map((schedule) => {
+    const matchingExceptions = exceptions.filter(
+      (exception) => String(exception.schedule_id) === String(schedule.schedule_id)
+    );
 
-const combineDateAndTime = (dateStr, timeStr) => {
-  return `${dateStr}T${timeStr.substring(0, 5)}:00Z`;
+    return {
+      id: schedule.schedule_id,
+      schedule_id: schedule.schedule_id,
+      offering_id: schedule.offering_id,
+      course_id: schedule.course_id,
+      course_code: schedule.course_code,
+      course_title: schedule.course_title,
+      credit_hours: schedule.credit_hours,
+      section: schedule.section,
+      teacher_name: schedule.teacher_name || "TBA",
+      teacher_email: schedule.teacher_email,
+      room: schedule.room || "TBA",
+      day_of_week: schedule.day_of_week,
+      start_time: schedule.start_time,
+      end_time: schedule.end_time,
+      status: "upcoming",
+      offering: {
+        id: schedule.offering_id,
+        section: schedule.section,
+        semester: schedule.semester,
+        course: {
+          id: schedule.course_id,
+          code: schedule.course_code,
+          title: schedule.course_title,
+          credit_hours: schedule.credit_hours,
+        },
+        teacher: {
+          name: schedule.teacher_name || "TBA",
+          email: schedule.teacher_email,
+        },
+      },
+      exceptions: matchingExceptions,
+    };
+  });
+
+  Object.defineProperty(schedulesList, "days", {
+    value: days,
+    enumerable: false,
+    writable: true,
+  });
+  Object.defineProperty(schedulesList, "exceptions", {
+    value: exceptions,
+    enumerable: false,
+    writable: true,
+  });
+
+  return schedulesList;
 };
 
 export const getResolvedSchedulesForDate = async (userId, dateStr) => {
@@ -234,102 +330,16 @@ export const getResolvedSchedulesForDate = async (userId, dateStr) => {
     throw new AppError("Student profile not found", 404);
   }
 
-  // Parse day of week from dateStr (YYYY-MM-DD)
-  const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const [year, month, day] = dateStr.split("-").map(Number);
-  const dateObj = new Date(year, month - 1, day);
-  const dayName = daysOfWeek[dateObj.getDay()];
-
   // Fetch all recurring weekly schedules for this student
   const studentSchedules = await scheduleRepository.findSchedulesByStudent(student.id);
-  
-  // Filter schedules that fall on this day of the week
-  const daySchedules = studentSchedules.filter(s => s.day_of_week === dayName);
 
-  // Fetch all schedule exceptions for this student on this date
+  // Fetch all schedule exceptions for this student
   const studentExceptions = await scheduleRepository.findExceptionsByStudent(student.id);
-  const dateExceptions = studentExceptions.filter(
-    e => new Date(e.date).toISOString().split("T")[0] === dateStr
-  );
 
-  const resolved = [];
-
-  // 1. Process regular schedules, checking for cancellations/rescheduling
-  for (const sch of daySchedules) {
-    const exception = dateExceptions.find(e => String(e.schedule_id) === String(sch.schedule_id));
-
-    if (exception) {
-      if (exception.exception_type === "cancelled") {
-        resolved.push({
-          id: sch.schedule_id,
-          courseName: sch.course_title,
-          courseCode: sch.course_code,
-          room: sch.room,
-          startTime: combineDateAndTime(dateStr, sch.start_time),
-          endTime: combineDateAndTime(dateStr, sch.end_time),
-          status: "cancelled",
-          aiPrepSuggested: false,
-          date: dateStr,
-          isCancelled: true,
-          isRescheduled: false,
-          rescheduledRoom: ""
-        });
-      } else if (exception.exception_type === "rescheduled") {
-        resolved.push({
-          id: sch.schedule_id,
-          courseName: sch.course_title,
-          courseCode: sch.course_code,
-          room: exception.new_room || sch.room,
-          startTime: combineDateAndTime(dateStr, exception.new_start_time || sch.start_time),
-          endTime: combineDateAndTime(dateStr, exception.new_end_time || sch.end_time),
-          status: "upcoming",
-          aiPrepSuggested: false,
-          date: dateStr,
-          isCancelled: false,
-          isRescheduled: true,
-          rescheduledRoom: exception.new_room || ""
-        });
-      }
-    } else {
-      // Regular schedule with no exceptions
-      resolved.push({
-        id: sch.schedule_id,
-        courseName: sch.course_title,
-        courseCode: sch.course_code,
-        room: sch.room,
-        startTime: combineDateAndTime(dateStr, sch.start_time),
-        endTime: combineDateAndTime(dateStr, sch.end_time),
-        status: "upcoming",
-        aiPrepSuggested: false,
-        date: dateStr,
-        isCancelled: false,
-        isRescheduled: false,
-        rescheduledRoom: ""
-      });
-    }
-  }
-
-  // 2. Process extra classes (exceptions with exception_type = 'extra' and no schedule_id)
-  const extraClasses = dateExceptions.filter(e => e.exception_type === "extra");
-  for (const extra of extraClasses) {
-    resolved.push({
-      id: extra.exception_id,
-      courseName: extra.course_title,
-      courseCode: extra.course_code,
-      room: extra.new_room || "Room TBA",
-      startTime: combineDateAndTime(dateStr, extra.new_start_time || "09:00:00"),
-      endTime: combineDateAndTime(dateStr, extra.new_end_time || "10:30:00"),
-      status: "upcoming",
-      aiPrepSuggested: false,
-      date: dateStr,
-      isCancelled: false,
-      isRescheduled: false,
-      rescheduledRoom: ""
-    });
-  }
-
-  // Sort resolved classes by start time
-  resolved.sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  return resolved;
+  // Centralized resolution through academic rules engine
+  return academicRules.resolveDailyTimetable({
+    schedules: studentSchedules,
+    exceptions: studentExceptions,
+    dateStr,
+  });
 };

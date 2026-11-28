@@ -116,9 +116,10 @@ export const findStudentAttendanceHistory = async (studentId, offeringId, client
     SELECT 
       s.id AS session_id,
       s.date,
-      COALESCE(r.status, 'present') AS status
+      COALESCE(r.status, 'unrecorded') AS status
     FROM attendance_sessions s
-    LEFT JOIN attendance_records r ON r.session_id = s.id AND r.student_id = $1
+    LEFT JOIN enrollments e ON e.offering_id = s.offering_id AND e.student_id = $1
+    LEFT JOIN attendance_records r ON r.session_id = s.id AND r.enrollment_id = e.id
     WHERE s.offering_id = $2
     ORDER BY s.date DESC;
   `;

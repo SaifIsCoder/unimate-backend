@@ -11,6 +11,11 @@ export const listQuery = Joi.object(paginationSchema);
 
 export const emptyQuery = Joi.object({});
 
+export const updateMeBody = Joi.object({
+  name: Joi.string().trim().max(100).allow(null, "").optional(),
+  avatar_url: Joi.string().uri().allow(null, "").optional(),
+}).min(1);
+
 export const createUserBody = Joi.object({
   email: Joi.string().trim().lowercase().email().required(),
   role: Joi.string().valid(SUPER_ADMIN, ADMIN, STUDENT, TEACHER).required(),

@@ -16,6 +16,11 @@ export const getMe = async (req, res) => {
   return sendSuccess(res, user);
 };
 
+export const updateMe = async (req, res) => {
+  const user = await userService.updateMe(req.user.id, req.body);
+  return sendSuccess(res, user);
+};
+
 export const getUserById = async (req, res) => {
   const user = await userService.getUserById(req.params.id);
   return sendSuccess(res, user);

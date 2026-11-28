@@ -16,7 +16,7 @@ router.post(
 );
 
 router.get(
-  "/",
+  ["/", "/my"],
   validate({ query: validation.paginationQuery }),
   asyncHandler(controller.getUserNotifications)
 );

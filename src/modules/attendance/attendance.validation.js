@@ -30,6 +30,9 @@ export const offeringIdParams = Joi.object({
 export const sessionIdParams = Joi.object({
   sessionId: Joi.string().uuid().required(),
 });
+export const studentIdParams = Joi.object({
+  studentId: Joi.string().uuid().required(),
+});
 export const paginationQuery = Joi.object({
   page: Joi.number().integer().min(1).optional(),
   limit: Joi.number().integer().min(1).max(100).optional(),

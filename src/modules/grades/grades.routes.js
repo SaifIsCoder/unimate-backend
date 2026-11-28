@@ -23,6 +23,20 @@ router.get(
   asyncHandler(gradesController.getMyGradesSummary)
 );
 
+// Student self-transcript alias
+router.get(
+  "/my/transcript",
+  roleMiddleware(["student"]),
+  asyncHandler(async (req, res) => {
+    const student = await studentRepository.findByUserId(req.user.id);
+    if (!student) {
+      throw new AppError("Student profile not found", 404);
+    }
+    const transcript = await gradesService.getStudentTranscript(student.id, req.user);
+    return sendSuccess(res, transcript);
+  }),
+);
+
 router.get(
   "/my/course/:courseId",
   roleMiddleware(["student"]),
@@ -36,8 +50,23 @@ router.get(
   asyncHandler(gradesController.getMyAllSemesters)
 );
 
+// Alias: the mobile client is configured to call GET /grades/my/all-semesters
+router.get(
+  "/my/all-semesters",
+  roleMiddleware(["student"]),
+  asyncHandler(gradesController.getMyAllSemesters)
+);
+
 router.post(
   "/gpa-goals",
+  roleMiddleware(["student"]),
+  validate({ body: validation.updateGpaGoalsSchema }),
+  asyncHandler(gradesController.updateGpaGoals)
+);
+
+// Alias: the mobile client is configured to call POST /grades/my/gpa-goals
+router.post(
+  "/my/gpa-goals",
   roleMiddleware(["student"]),
   validate({ body: validation.updateGpaGoalsSchema }),
   asyncHandler(gradesController.updateGpaGoals)
@@ -69,6 +98,13 @@ router.get(
   roleMiddleware(["admin", "student"]),
   validate({ params: validation.studentIdParams }),
   asyncHandler(gradesController.getStudentTranscript)
+);
+
+router.get(
+  "/student/:studentId/assessments",
+  roleMiddleware(["admin"]),
+  validate({ params: validation.studentIdParams }),
+  asyncHandler(gradesController.getStudentAssessments)
 );
 
 export default router;

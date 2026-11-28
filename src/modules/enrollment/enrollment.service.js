@@ -85,8 +85,14 @@ export const getEnrollmentById = async (id) => {
   return enrollment;
 };
 
-export const getEnrollmentsByStudent = async (studentId, options) => {
-  await assertStudentExists(studentId);
+export const getEnrollmentsByStudent = async (studentId, options, user) => {
+  const student = await assertStudentExists(studentId);
+
+  if (user && user.role === "student") {
+    if (String(student.user_id) !== String(user.id)) {
+      throw new AppError("Forbidden: You can only view your own enrollments", 403);
+    }
+  }
 
   return enrollmentRepository.findByStudent(studentId, options);
 };

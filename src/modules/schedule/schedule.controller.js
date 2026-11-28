@@ -42,6 +42,17 @@ export const getMyTeachingSchedule = async (req, res) => {
 
 // ── Mobile Student Schedule Controller ───────────────────────────────────────────
 
+export const getStudentSchedulesByStudentId = async (req, res) => {
+  const data = await scheduleService.getStudentSchedulesByStudentId(req.params.studentId);
+  return sendSuccess(res, data);
+};
+
+export const getMyTodaySchedule = async (req, res) => {
+  const dateStr = req.query?.date || new Date().toISOString().split("T")[0];
+  const data = await scheduleService.getResolvedSchedulesForDate(req.user.id, dateStr);
+  return sendSuccess(res, data);
+};
+
 export const getMySchedules = async (req, res) => {
   const { date } = req.query;
   if (date) {

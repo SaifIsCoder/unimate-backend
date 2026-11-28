@@ -23,6 +23,12 @@ router.get(
   asyncHandler(attendanceController.getMyAttendanceSummary)
 );
 
+router.get(
+  "/my/history",
+  roleMiddleware(["student"]),
+  asyncHandler(attendanceController.getMyAttendanceHistory)
+);
+
 router.post(
   "/",
   roleMiddleware(["admin", "teacher"]),
@@ -56,6 +62,14 @@ router.get(
   roleMiddleware(["admin", "teacher", "student"]),
   validate({ params: validation.offeringIdParams, query: validation.paginationQuery }),
   asyncHandler(attendanceController.getAttendanceStats)
+);
+
+// Admin-accessible student attendance lookup
+router.get(
+  "/student/:studentId",
+  roleMiddleware(["admin"]),
+  validate({ params: validation.studentIdParams }),
+  asyncHandler(attendanceController.getStudentAttendanceSummary)
 );
 
 router.get(

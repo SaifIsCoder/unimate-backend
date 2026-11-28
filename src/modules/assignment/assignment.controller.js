@@ -38,6 +38,11 @@ export const markAsDone = async (req, res) => {
   return sendSuccess(res, assignment);
 };
 
+export const getStudentAssignmentsByStudentId = async (req, res) => {
+  const assignments = await assignmentService.getAssignmentsByStudentId(req.params.studentId);
+  return sendSuccess(res, assignments);
+};
+
 // ── Mobile Student Assignment Controllers ────────────────────────────────────────
 
 export const getMyAssignments = async (req, res) => {

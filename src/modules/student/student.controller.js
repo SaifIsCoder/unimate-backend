@@ -47,6 +47,11 @@ export const deleteStudent = async (req, res) => {
   return sendSuccess(res, { message: "Student profile deleted successfully" });
 };
 
+export const getStudentFilters = async (req, res) => {
+  const filters = await studentService.getStudentFilters();
+  return sendSuccess(res, filters);
+};
+
 export const getStudentsBySemester = async (req, res) => {
   const { semester } = req.params;
   const students = await studentService.getStudentsBySemester(semester);

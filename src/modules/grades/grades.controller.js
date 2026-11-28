@@ -23,6 +23,11 @@ export const getStudentTranscript = async (req, res) => {
   return sendSuccess(res, transcript);
 };
 
+export const getStudentAssessments = async (req, res) => {
+  const result = await gradesService.getStudentAssessments(req.params.studentId, req.user);
+  return sendSuccess(res, result);
+};
+
 // ── Mobile Student Grades Controllers ────────────────────────────────────────────
 
 export const getMyGradesSummary = async (req, res) => {

@@ -3,6 +3,7 @@ import { omitUndefined } from "../../utils/sql.helpers.js";
 import * as courseRepository from "../course/course.repository.js";
 import * as teacherRepository from "../teacher/teacher.repository.js";
 import * as offeringRepository from "./offering.repository.js";
+import * as academicRules from "../../utils/academic-rules.js";
 import { getPagination } from "../../utils/pagination.js";
 
 const assertCourseExists = async (courseId) => {
@@ -29,27 +30,11 @@ const assertTeacherExists = async (teacherId) => {
   return teacher;
 };
 
-const WEIGHT_FIELDS = [
-  "mid_weight",
-  "sessional_weight",
-  "final_weight",
-  "practical_weight",
-];
-
-// Grade calculation divides by these percentages, so a set that does not add up
-// to 100 silently produces wrong final marks. Reject it at the boundary.
+// Validate assessment weights using centralized academic rules engine
 const assertWeightsSumToHundred = (weights) => {
-  const total = WEIGHT_FIELDS.reduce(
-    (sum, field) => sum + Number(weights[field] ?? 0),
-    0,
-  );
-
-  // Tolerance for the decimal column round-tripping through JS floats.
-  if (Math.abs(total - 100) > 0.01) {
-    throw new AppError(
-      `Assessment weights must total 100 (received ${total})`,
-      400,
-    );
+  const validation = academicRules.validateAssessmentWeights(weights);
+  if (!validation.isValid) {
+    throw new AppError(validation.error, 400);
   }
 };
 
@@ -93,14 +78,14 @@ export const updateOffering = async (id, payload) => {
 
   // A partial weight update still has to leave the offering summing to 100, so
   // validate the merged result rather than just the supplied fields.
-  if (WEIGHT_FIELDS.some((field) => data[field] !== undefined)) {
+  if (academicRules.ASSESSMENT_WEIGHT_FIELDS.some((field) => data[field] !== undefined)) {
     assertWeightsSumToHundred({
       mid_weight: offering.mid_weight,
       sessional_weight: offering.sessional_weight,
       final_weight: offering.final_weight,
       practical_weight: offering.practical_weight,
       ...Object.fromEntries(
-        WEIGHT_FIELDS.filter((field) => data[field] !== undefined).map(
+        academicRules.ASSESSMENT_WEIGHT_FIELDS.filter((field) => data[field] !== undefined).map(
           (field) => [field, data[field]],
         ),
       ),

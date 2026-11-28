@@ -72,7 +72,9 @@ export const findSchedulesByStudent = async (studentId, client = pool) => {
       c.id AS course_id,
       c.code AS course_code,
       c.title AS course_title,
-      u_t.email AS teacher_email
+      c.credit_hours,
+      u_t.email AS teacher_email,
+      COALESCE(u_t.name, split_part(u_t.email, '@', 1)) AS teacher_name
     FROM enrollments e
     JOIN course_offerings co ON co.id = e.offering_id
     JOIN courses c ON c.id = co.course_id

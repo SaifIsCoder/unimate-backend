@@ -26,12 +26,24 @@ router.get(
   asyncHandler(scheduleController.getSchedulesByOffering)
 );
 
-// GET / is student-only, so teachers get their own scoped timetable here.
-// Declared before "/:id" routes; no GET "/:id" exists, so there is no conflict.
+// Admin-accessible student schedule lookup
+router.get(
+  "/student/:studentId",
+  roleMiddleware([ADMIN]),
+  validate({ params: validation.studentIdParams }),
+  asyncHandler(scheduleController.getStudentSchedulesByStudentId)
+);
+
+// GET /me handles both teacher and student self-access timetable
 router.get(
   "/me",
-  roleMiddleware([TEACHER]),
-  asyncHandler(scheduleController.getMyTeachingSchedule)
+  roleMiddleware([TEACHER, STUDENT]),
+  asyncHandler(async (req, res, next) => {
+    if (req.user?.role === TEACHER) {
+      return scheduleController.getMyTeachingSchedule(req, res, next);
+    }
+    return scheduleController.getMySchedules(req, res, next);
+  })
 );
 
 router.get(

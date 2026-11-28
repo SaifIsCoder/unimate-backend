@@ -187,6 +187,43 @@ export const markAsDone = async (id, user) => {
   return assignment;
 };
 
+export const getAssignmentsByStudentId = async (studentId) => {
+  const student = await studentRepository.findById(studentId);
+  if (!student) {
+    throw new AppError("Student not found", 404);
+  }
+
+  const list = await assignmentRepository.findAssignmentsByStudent(studentId);
+  const now = new Date();
+
+  return list.map((item) => {
+    let status = item.status;
+    if (status === "pending" && new Date(item.due) < now) {
+      status = "overdue";
+    }
+    return {
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      subject: `${item.course_title} (${item.course_code})`,
+      course_code: item.course_code,
+      course_title: item.course_title,
+      due: item.due,
+      progress: Number(item.progress),
+      difficulty: item.difficulty,
+      priority: item.priority,
+      status,
+      type: item.type,
+      max_marks: Number(item.max_marks),
+      marks: item.marks !== null ? Number(item.marks) : null,
+      is_graded: Boolean(item.is_graded),
+      file_url: item.file_url,
+      text_content: item.text_content,
+      submitted_at: item.submitted_at,
+    };
+  });
+};
+
 // ── Mobile Student Assignment Service Methods ────────────────────────────────────
 
 export const getMyAssignments = async (userId, statusFilter) => {
@@ -244,6 +281,14 @@ export const updateMyAssignmentProgress = async (userId, assignmentId, progress,
     throw new AppError("Assignment not found", 404);
   }
 
+  const enrollment = await enrollmentRepository.findByStudentAndOffering(
+    student.id,
+    assignment.offering_id,
+  );
+  if (!enrollment || enrollment.status !== "enrolled") {
+    throw new AppError("Forbidden: You are not enrolled in this offering", 403);
+  }
+
   return assignmentRepository.upsertAssignmentProgress(student.id, assignmentId, progress, status);
 };
 
@@ -292,6 +337,19 @@ export const getAssignmentDetails = async (assignmentId, user) => {
       throw new AppError("Student profile not found", 404);
     }
 
+    const assignment = await assignmentRepository.findAssignmentById(assignmentId);
+    if (!assignment) {
+      throw new AppError("Assignment not found", 404);
+    }
+
+    const enrollment = await enrollmentRepository.findByStudentAndOffering(
+      student.id,
+      assignment.offering_id,
+    );
+    if (!enrollment || enrollment.status !== "enrolled") {
+      throw new AppError("Forbidden: You are not enrolled in this offering", 403);
+    }
+
     const row = await assignmentRepository.findAssignmentDetailsForStudent(assignmentId, student.id);
     if (!row) {
       throw new AppError("Assignment not found", 404);
@@ -315,8 +373,6 @@ export const getAssignmentDetails = async (assignmentId, user) => {
       submittedAt: row.submitted_at,
       isGraded: row.is_graded,
       marks: row.marks !== null ? Number(row.marks) : null,
-      teacherRemarks: row.grade_title || "",
-      attachments: [],
       submissionAllowed
     };
   } else {
@@ -338,8 +394,6 @@ export const getAssignmentDetails = async (assignmentId, user) => {
       maxMarks: Number(assignment.total_points),
       difficulty: assignment.difficulty,
       priority: assignment.priority,
-      attachments: [],
-      teacherRemarks: "",
       submissionAllowed: true
     };
   }

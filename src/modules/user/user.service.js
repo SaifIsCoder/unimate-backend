@@ -193,6 +193,7 @@ export const getMe = async (userId) => {
         id: user.id,
         role: user.role,
         name: user.name || displayNameFromEmail(user.email),
+        avatar_url: user.avatar_url || null,
         registrationNumber: student.roll_number,
         cgpa: Number(transcript.cgpa.toFixed(2)) || 0.0,
         creditsEnrolled: transcript.total_credit_hours || 0,
@@ -203,7 +204,7 @@ export const getMe = async (userId) => {
         gender: student.gender || "",
         dob: student.date_of_birth ? student.date_of_birth.toISOString().split("T")[0] : null,
         semester: student.current_semester || null,
-        department: student.department?.name || "",
+        department: student.department_name || student.department?.name || "",
         personal: {
           email: user.email,
           phone: student.phone || "",
@@ -226,6 +227,7 @@ export const getMe = async (userId) => {
       id: user.id,
       role: user.role,
       name: user.name || displayNameFromEmail(user.email),
+      avatar_url: user.avatar_url || null,
       employeeId: teacher?.employee_id || "",
       departmentId: teacher?.department_id ?? null,
       personal: {
@@ -242,6 +244,7 @@ export const getMe = async (userId) => {
       id: user.id,
       role: user.role,
       name: user.name || displayNameFromEmail(user.email),
+      avatar_url: user.avatar_url || null,
       adminId: admin?.admin_id || "",
       // Admins are department-scoped for announcements and community
       // moderation, so the client needs to know which department that is.
@@ -254,4 +257,16 @@ export const getMe = async (userId) => {
   }
 
   return sanitizeUser(user);
+};
+
+export const updateMe = async (userId, payload) => {
+  const updateData = {};
+  if (payload.name !== undefined) updateData.name = payload.name;
+  if (payload.avatar_url !== undefined) updateData.avatar_url = payload.avatar_url;
+
+  if (Object.keys(updateData).length > 0) {
+    await userRepository.update(userId, updateData);
+  }
+
+  return getMe(userId);
 };

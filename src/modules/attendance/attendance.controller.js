@@ -27,6 +27,11 @@ export const getAttendanceStats = async (req, res) => {
   return sendSuccess(res, stats);
 };
 
+export const getStudentAttendanceSummary = async (req, res) => {
+  const data = await attendanceService.getStudentAttendanceSummaryByStudentId(req.params.studentId);
+  return sendSuccess(res, data);
+};
+
 // ── Mobile Student Attendance Summary Controller ───────────────────────────────────
 
 export const getMyAttendanceSummary = async (req, res) => {

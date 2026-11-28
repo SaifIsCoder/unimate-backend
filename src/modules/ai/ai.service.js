@@ -87,6 +87,7 @@ const fetchStudentAcademicProfile = async (userId) => {
     totalLeaves += leaves;
     
     return {
+      offering_id: row.offering_id,
       course_code: row.course_code,
       course_title: row.course_title,
       attendance_percentage: Number(percentage.toFixed(2)),
@@ -104,13 +105,17 @@ const fetchStudentAcademicProfile = async (userId) => {
   // Get department details
   const deptQuery = `SELECT name, code FROM departments WHERE id = $1`;
   const deptRes = await pool.query(deptQuery, [student.department_id]);
-  const departmentName = deptRes.rows[0]?.name || "Computer Science";
+  const departmentName = deptRes.rows[0]?.name || "";
+
+  const completedCredits = transcript.courses
+    ? transcript.courses.filter(c => c.letter_grade !== 'F').reduce((sum, c) => sum + (Number(c.credit_hours) || 0), 0)
+    : (transcript.total_credit_hours || 0);
 
   return {
     student,
     departmentName,
     cgpa: Number(transcript.cgpa.toFixed(2)) || 0.0,
-    creditsCompleted: 60, // Mock completed credit hours for Lumina math calculations
+    creditsCompleted: completedCredits,
     creditsEnrolled: transcript.total_credit_hours || 0,
     averageAttendance: Number(averageAttendance.toFixed(2)),
     courses: transcript.courses,
@@ -215,7 +220,7 @@ export const getCopilotReply = async (userId, query, activeCourseId) => {
     `;
     const gradesRes = await pool.query(gradesQuery, [profile.student.id, activeCourseId]);
     
-    const attCourse = profile.attendanceCourses.find(a => a.offering_id === activeCourseId) || { present: 0, total: 0, attendance_percentage: 100 };
+    const attCourse = profile.attendanceCourses.find(a => String(a.offering_id) === String(activeCourseId)) || { present: 0, total: 0, attendance_percentage: 100 };
     
     activeCourseData = {
       grades: gradesRes.rows,
@@ -288,13 +293,16 @@ export const getGradeProjection = async (userId, targetCgpaInput, studyIntensity
   const intensity = studyIntensityInput || profile.student.study_intensity || "balanced";
 
   const completedCredits = profile.creditsCompleted;
-  const remainingCredits = 48; // Standard remaining hours forecast
+  const programTotalCredits = Number(profile.student.program_total_credits) || 130;
+  const remainingCredits = Math.max(0, programTotalCredits - completedCredits);
   const currentCgpa = profile.cgpa;
 
   // Mathematically derive required upcoming GPA to hit target CGPA
   // Formula: ((Target * Total) - (Current * Completed)) / Remaining
   const totalCredits = completedCredits + remainingCredits;
-  let requiredGpa = ((targetCgpa * totalCredits) - (currentCgpa * completedCredits)) / remainingCredits;
+  let requiredGpa = remainingCredits > 0
+    ? ((targetCgpa * totalCredits) - (currentCgpa * completedCredits)) / remainingCredits
+    : currentCgpa;
   requiredGpa = Math.max(0.0, Math.min(4.0, Number(requiredGpa.toFixed(2))));
 
   // Math metrics for difficulty and comparisons

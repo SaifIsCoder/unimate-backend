@@ -40,6 +40,13 @@ router.get(
   asyncHandler(controller.getStudentsBySemester),
 );
 router.get(
+  "/filters",
+  roleMiddleware([ADMIN]),
+  validate({ query: emptyQuery }),
+  asyncHandler(controller.getStudentFilters),
+);
+
+router.get(
   "/:id/enrollments",
   roleMiddleware([ADMIN]),
   validate({ params: idParams, query: emptyQuery }),

@@ -57,6 +57,14 @@ router.get(
   asyncHandler(assignmentController.getAssignmentsByOffering)
 );
 
+// Admin-accessible student assignments lookup
+router.get(
+  "/student/:studentId",
+  roleMiddleware(["admin"]),
+  validate({ params: validation.studentIdParams }),
+  asyncHandler(assignmentController.getStudentAssignmentsByStudentId)
+);
+
 router.patch(
   "/:id",
   roleMiddleware(["admin", "teacher"]),

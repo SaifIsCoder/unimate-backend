@@ -20,7 +20,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "node --experimental-vm-modules tests/production-readiness.test.js",
+    "test": "node tests/run_all_tests.mjs",
     "prisma:migrate:baseline": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script --output prisma/migrations/0001_init/migration.sql",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",

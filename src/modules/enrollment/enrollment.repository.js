@@ -4,16 +4,22 @@ import { buildInsert, buildUpdate } from "../../utils/sql.helpers.js";
 const TABLE = "enrollments";
 
 const SELECT_WITH_DETAILS = `
-  SELECT e.*, s.user_id AS student_user_id, s.roll_number, s.department_id, d.name AS department_name,
-         s.batch, u.email AS student_email,
-         co.semester, co.section, c.id AS course_id,
-         c.code AS course_code, c.title AS course_title
+  SELECT e.*, s.user_id AS student_user_id, s.roll_number, s.registration_no, s.department_id, d.name AS department_name,
+         s.batch, s.section AS student_section, s.program AS student_program,
+         u.email AS student_email, u.name AS student_name,
+         co.semester, co.section, co.capacity,
+         co.mid_weight, co.sessional_weight, co.final_weight, co.practical_weight,
+         co.teacher_id, u_t.name AS teacher_name, u_t.email AS teacher_email,
+         c.id AS course_id, c.code AS course_code, c.title AS course_title,
+         c.credit_hours, c.has_practical
   FROM enrollments e
   JOIN students s ON s.id = e.student_id
   JOIN users u ON u.id = s.user_id
   LEFT JOIN departments d ON d.id = s.department_id
   JOIN course_offerings co ON co.id = e.offering_id
   JOIN courses c ON c.id = co.course_id
+  LEFT JOIN teachers t ON t.id = co.teacher_id
+  LEFT JOIN users u_t ON u_t.id = t.user_id
 `;
 
 export const create = async (data, client = pool) => {

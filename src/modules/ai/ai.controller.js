@@ -2,6 +2,7 @@ import * as aiService from "./ai.service.js";
 import { sendSuccess } from "../../utils/response.js";
 
 export const getBriefing = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   const briefing = await aiService.getBriefing(req.user.id);
   return sendSuccess(res, briefing);
 };
@@ -30,6 +31,7 @@ export const prioritizeTasks = async (req, res) => {
 };
 
 export const getAnnouncementsSummary = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   const summary = await aiService.getAnnouncementsSummary(req.user.id);
   return sendSuccess(res, summary);
 };

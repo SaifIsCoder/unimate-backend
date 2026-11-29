@@ -77,7 +77,8 @@ In Render Dashboard → **Environment**, add the following variables:
 | `CORS_ORIGINS` | **Yes** | `https://admin.unimate.app,https://student.unimate.app` | Comma-separated list of approved web origins (no trailing slash). |
 | `FRONTEND_URL` | Optional | `https://admin.unimate.app` | Primary frontend URL (used as fallback for CORS if `CORS_ORIGINS` is unset). |
 | `DB_POOL_MAX` | Optional | `10` | Maximum connections in the `pg` pool. Default is `10`. Keep conservative on free-tier Supabase. |
-| `GEMINI_API_KEY` | Optional | `AIzaSy...` | API key from Google AI Studio for Gemini assistant features. |
+| `GEMINI_API_KEY` | Optional | | Server-side key from Google AI Studio. |
+| `GEMINI_MODEL` | With Gemini | | Gemini model ID available to the configured key. Both variables are required to enable Gemini. |
 | `FIREBASE_SERVICE_ACCOUNT_KEY` | Optional | `{"type":"service_account",...}` | Paste the entire Firebase service account JSON as a single-line string. |
 
 ### Generating Secure Secrets

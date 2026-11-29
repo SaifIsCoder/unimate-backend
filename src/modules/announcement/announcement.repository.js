@@ -128,47 +128,38 @@ export const getRecent = async ({ page = 1, limit = 20 } = {}) => {
 
 export const getRelevantForStudent = async (
   { departmentId, offeringIds, semesters },
-  { page = 1, limit = 20 } = {},
+  { page = 1, limit = 20, recentHours = null } = {},
 ) => {
-  const conditions = [];
-  const values = [];
-  let idx = 1;
-
-  if (departmentId) {
-    conditions.push(`a.department_id = $${idx++}`);
-    values.push(departmentId);
-  }
-  if (offeringIds && offeringIds.length > 0) {
-    conditions.push(`ao.offering_id = ANY($${idx++}::uuid[])`);
-    values.push(offeringIds);
-  }
-  if (semesters && semesters.length > 0) {
-    conditions.push(`a.semester = ANY($${idx++}::text[])`);
-    values.push(semesters);
-  }
-
-  if (conditions.length === 0) {
-    return { data: [], meta: { total: 0, page, limit } };
-  }
-
-  const whereClause = conditions.join(" OR ");
+  // New announcements have one audience. For older records with several
+  // targets, require every populated audience to match.
+  const visibleAnnouncements = `
+    FROM announcements a
+    CROSS JOIN LATERAL (
+      SELECT COUNT(*) > 0 AS has_targets,
+             COALESCE(BOOL_OR(ao.offering_id = ANY($2::uuid[])), false) AS matches
+      FROM announcement_offerings ao
+      WHERE ao.announcement_id = a.id
+    ) targets
+    WHERE (a.department_id IS NULL OR a.department_id = $1::int)
+      AND (a.semester IS NULL OR a.semester = ANY($3::text[]))
+      AND CASE
+        WHEN targets.has_targets THEN targets.matches
+        WHEN a.offering_id IS NOT NULL THEN a.offering_id = ANY($2::uuid[])
+        ELSE true
+      END
+      AND (a.department_id IS NOT NULL OR a.semester IS NOT NULL
+        OR a.offering_id IS NOT NULL OR targets.has_targets)
+      AND ($4::int IS NULL OR a.created_at >= NOW() - $4::int * INTERVAL '1 hour')
+  `;
+  const values = [departmentId, offeringIds, semesters, recentHours];
   const offset = (page - 1) * limit;
-
-  const query = `
-    SELECT DISTINCT a.* FROM announcements a
-    LEFT JOIN announcement_offerings ao ON ao.announcement_id = a.id
-    WHERE ${whereClause}
-    ORDER BY a.created_at DESC
-    LIMIT $${idx++} OFFSET $${idx++}
-  `;
-  const result = await pool.query(query, [...values, limit, offset]);
-
-  const countQuery = `
-    SELECT COUNT(DISTINCT a.id)::int AS total FROM announcements a
-    LEFT JOIN announcement_offerings ao ON ao.announcement_id = a.id
-    WHERE ${whereClause}
-  `;
-  const countResult = await pool.query(countQuery, values);
+  const result = await pool.query(
+    `SELECT a.* ${visibleAnnouncements}
+     ORDER BY a.created_at DESC, a.id
+     LIMIT $5 OFFSET $6`,
+    [...values, limit, offset],
+  );
+  const countResult = await pool.query(`SELECT COUNT(*)::int AS total ${visibleAnnouncements}`, values);
 
   return {
     data: result.rows,

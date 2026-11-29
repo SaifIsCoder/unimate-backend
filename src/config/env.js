@@ -44,7 +44,8 @@ const env = {
   firebaseCredentialsPath: process.env.FIREBASE_CREDENTIALS_PATH || "",
   firebaseServiceAccountKey: process.env.FIREBASE_SERVICE_ACCOUNT_KEY || "",
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:3000",
-  geminiApiKey: process.env.GEMINI_API_KEY || "",
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || "",
+  geminiModel: process.env.GEMINI_MODEL?.trim() || "",
   // CORS: support comma-separated origins for multiple frontends
   corsOrigins: (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || "http://localhost:3000")
     .split(",")

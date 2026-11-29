@@ -10865,7 +10865,7 @@
                 "briefing"
               ]
             },
-            "description": "Student role only (the whole /ai router is student-gated). Builds a 2-sentence coaching summary from today's classes, pending deadlines and low-attendance warnings. Uses Gemini 1.5 Flash when GEMINI_API_KEY is set, otherwise falls back to a deterministic rule-based summary with the same shape."
+            "description": "Student-only briefing based on the effective timetable and academic records. Gemini can prioritize the existing facts. The response includes separate sections for schedule, assignments, grades, and attendance."
           },
           "response": [
             {
@@ -10903,7 +10903,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"briefContent\": \"Welcome back! You have 3 lectures scheduled today starting with Data Structures in Lab-3. Make sure to allocate time for your 2 pending assignments, specifically 'Linked List Lab'. Keep your class attendance high and stay eligible!\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"briefContent\": \"No classes are scheduled today. No outstanding assignments.\",\n    \"source\": \"rules\",\n    \"sections\": {\n      \"schedule\": \"No classes are scheduled today.\",\n      \"tasks\": \"No outstanding assignments.\",\n      \"grades\": null,\n      \"attendance\": null\n    }\n  }\n}"
             }
           ]
         },
@@ -11622,7 +11622,7 @@
                 "summary"
               ]
             },
-            "description": "Student role only. Summarises department announcements posted in the last 48 hours into a single sentence. Falls back to a rule-based summary when Gemini is unavailable."
+            "description": "Student-only summary of visible notices from the last 48 hours using the default student feed rules."
           },
           "response": [
             {
@@ -11661,7 +11661,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"summary\": \"Focus on the 'Midterm schedule published' notice published at 09:12. Your immediate review of this notification content is required.\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"summary\": \"There are no recent announcements to summarize.\",\n    \"source\": \"rules\",\n    \"hasData\": false\n  }\n}"
             }
           ]
         }

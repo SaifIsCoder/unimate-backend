@@ -648,10 +648,9 @@ export const checkRoomCollision = (existingSlots = [], candidateSlot, excludeId 
 export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr }) => {
   if (!dateStr) return [];
 
-  const [year, month, day] = dateStr.split("-").map(Number);
-  const dateObj = new Date(year, month - 1, day);
+  const dateObj = new Date(`${dateStr}T00:00:00Z`);
   const jsDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const dayName = jsDays[dateObj.getDay()];
+  const dayName = jsDays[dateObj.getUTCDay()];
 
   const daySchedules = schedules.filter((s) => s.day_of_week === dayName);
 
@@ -664,7 +663,10 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
 
   for (const sch of daySchedules) {
     const exception = dateExceptions.find(
-      (e) => String(e.schedule_id) === String(sch.schedule_id || sch.id)
+      (e) =>
+        (e.exception_type === "cancelled" || e.exception_type === "rescheduled") &&
+        e.schedule_id === (sch.schedule_id || sch.id) &&
+        (!e.offering_id || e.offering_id === sch.offering_id)
     );
 
     if (exception) {
@@ -672,6 +674,7 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
         resolved.push({
           id: sch.schedule_id || sch.id,
           schedule_id: sch.schedule_id || sch.id,
+          offering_id: sch.offering_id,
           course_id: sch.course_id,
           course_code: sch.course_code,
           course_title: sch.course_title,
@@ -697,6 +700,7 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
         resolved.push({
           id: sch.schedule_id || sch.id,
           schedule_id: sch.schedule_id || sch.id,
+          offering_id: sch.offering_id,
           course_id: sch.course_id,
           course_code: sch.course_code,
           course_title: sch.course_title,
@@ -719,6 +723,7 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
       resolved.push({
         id: sch.schedule_id || sch.id,
         schedule_id: sch.schedule_id || sch.id,
+        offering_id: sch.offering_id,
         course_id: sch.course_id,
         course_code: sch.course_code,
         course_title: sch.course_title,
@@ -742,11 +747,12 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
   // Process extra classes for this date
   const extraClasses = dateExceptions.filter((e) => e.exception_type === "extra");
   for (const extra of extraClasses) {
-    const extraStart = extra.new_start_time || "09:00:00";
-    const extraEnd = extra.new_end_time || "10:30:00";
+    const { new_start_time: extraStart, new_end_time: extraEnd } = extra;
+    if (!extraStart || !extraEnd) continue;
     resolved.push({
       id: extra.id || extra.exception_id,
       schedule_id: null,
+      offering_id: extra.offering_id,
       course_id: extra.course_id,
       course_code: extra.course_code,
       course_title: extra.course_title,
@@ -766,8 +772,17 @@ export const resolveDailyTimetable = ({ schedules = [], exceptions = [], dateStr
     });
   }
 
-  // Sort chronologically by start time
-  resolved.sort((a, b) => a.startTime.localeCompare(b.startTime));
+  resolved.sort((a, b) =>
+    a.startTime.localeCompare(b.startTime) || Number(b.isRescheduled) - Number(a.isRescheduled)
+  );
 
-  return resolved;
+  // Multiple exception rows can resolve to the same effective slot.
+  const activeSlots = new Set();
+  return resolved.filter((slot) => {
+    if (slot.isCancelled) return true;
+    const key = `${slot.offering_id || slot.course_id || slot.id}:${slot.startTime}:${slot.endTime}`;
+    if (activeSlots.has(key)) return false;
+    activeSlots.add(key);
+    return true;
+  });
 };

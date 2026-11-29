@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const testFiles = [
   "academic_calculations.test.js",
   "academic-rules.test.js",
+  "ai-summaries.test.js",
   "relational_db_integrity.test.js",
   "security_rbac_and_isolation.test.js",
   "live_backend_e2e.test.js",

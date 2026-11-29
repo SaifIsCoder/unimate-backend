@@ -141,7 +141,7 @@ export const findExceptionsByTeacher = async (teacherId, client = pool) => {
   return result.rows;
 };
 
-export const findExceptionsByStudent = async (studentId, client = pool) => {
+export const findExceptionsByStudent = async (studentId, client = pool, dateStr = null) => {
   const query = `
     SELECT 
       se.id AS exception_id,
@@ -159,9 +159,10 @@ export const findExceptionsByStudent = async (studentId, client = pool) => {
     JOIN courses c ON c.id = co.course_id
     JOIN schedule_exceptions se ON se.offering_id = co.id
     WHERE e.student_id = $1 AND e.status = 'enrolled'
-    ORDER BY se.date DESC
+      AND ($2::date IS NULL OR se.date = $2::date)
+    ORDER BY se.date DESC, se.created_at DESC, se.id DESC
   `;
-  const result = await client.query(query, [studentId]);
+  const result = await client.query(query, [studentId, dateStr]);
   return result.rows;
 };
 

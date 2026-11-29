@@ -324,22 +324,33 @@ export const getStudentSchedules = async (userId) => {
   return schedulesList;
 };
 
+export const getResolvedStudentTimetable = async (
+  studentId,
+  dateStr = new Date().toISOString().slice(0, 10),
+) => {
+  const date = new Date(`${dateStr}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateStr) {
+    throw new AppError("date must be a valid YYYY-MM-DD date", 400);
+  }
+
+  const [schedules, exceptions] = await Promise.all([
+    scheduleRepository.findSchedulesByStudent(studentId),
+    scheduleRepository.findExceptionsByStudent(studentId, undefined, dateStr),
+  ]);
+
+  return academicRules.resolveDailyTimetable({
+    schedules,
+    // The query selected this date; use its date-only value regardless of the pg process TZ.
+    exceptions: exceptions.map((exception) => ({ ...exception, date: dateStr })),
+    dateStr,
+  });
+};
+
 export const getResolvedSchedulesForDate = async (userId, dateStr) => {
   const student = await studentRepository.findByUserId(userId);
   if (!student) {
     throw new AppError("Student profile not found", 404);
   }
 
-  // Fetch all recurring weekly schedules for this student
-  const studentSchedules = await scheduleRepository.findSchedulesByStudent(student.id);
-
-  // Fetch all schedule exceptions for this student
-  const studentExceptions = await scheduleRepository.findExceptionsByStudent(student.id);
-
-  // Centralized resolution through academic rules engine
-  return academicRules.resolveDailyTimetable({
-    schedules: studentSchedules,
-    exceptions: studentExceptions,
-    dateStr,
-  });
+  return getResolvedStudentTimetable(student.id, dateStr);
 };

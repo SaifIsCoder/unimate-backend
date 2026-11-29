@@ -138,6 +138,23 @@ export const createAnnouncement = async (payload, user) => {
   return announcement;
 };
 
+export const getStudentAnnouncementFeed = async (userId, options) => {
+  const student = await studentRepo.findByUserId(userId);
+  if (!student) {
+    throw new AppError("Student profile not found", 404);
+  }
+
+  const enrollments = await studentRepo.getEnrollments(student.id);
+  const activeEnrollments = enrollments.filter((enrollment) => enrollment.status === "enrolled");
+  const offeringIds = activeEnrollments.map((enrollment) => enrollment.offering_id);
+  const semesters = [...new Set(activeEnrollments.map((enrollment) => enrollment.semester))];
+
+  return announcementRepo.getRelevantForStudent(
+    { departmentId: student.department_id, offeringIds, semesters },
+    options,
+  );
+};
+
 const getDefaultAnnouncementsForUser = async (user, { page, limit }) => {
   if (user.role === TEACHER) {
     const teacher = await teacherRepo.findByUserId(user.id);
@@ -148,19 +165,7 @@ const getDefaultAnnouncementsForUser = async (user, { page, limit }) => {
   }
 
   if (user.role === STUDENT) {
-    const student = await studentRepo.findByUserId(user.id);
-    if (!student) {
-      throw new AppError("Student profile not found", 404);
-    }
-
-    const enrollments = await studentRepo.getEnrollments(student.id);
-    const offeringIds = enrollments.map((enrollment) => enrollment.offering_id);
-    const semesters = [...new Set(enrollments.map((enrollment) => enrollment.semester))];
-
-    return announcementRepo.getRelevantForStudent(
-      { departmentId: student.department_id, offeringIds, semesters },
-      { page, limit },
-    );
+    return getStudentAnnouncementFeed(user.id, { page, limit });
   }
 
   // admin / super_admin default: recent announcements across the institution

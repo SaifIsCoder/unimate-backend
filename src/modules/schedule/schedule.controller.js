@@ -48,8 +48,7 @@ export const getStudentSchedulesByStudentId = async (req, res) => {
 };
 
 export const getMyTodaySchedule = async (req, res) => {
-  const dateStr = req.query?.date || new Date().toISOString().split("T")[0];
-  const data = await scheduleService.getResolvedSchedulesForDate(req.user.id, dateStr);
+  const data = await scheduleService.getResolvedSchedulesForDate(req.user.id, req.query?.date || undefined);
   return sendSuccess(res, data);
 };
 

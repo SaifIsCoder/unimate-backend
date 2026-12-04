@@ -164,7 +164,7 @@ export const deletePost = async (id, user) => {
 export const createComment = async (postId, payload, user) => {
   return withTransaction(async (client) => {
     // 1. Check if post exists and lock it for share to ensure stability
-    const post = await communityRepo.getPostById(postId, client);
+    const post = await communityRepo.getPostById(postId, user.id, client);
     if (!post) throw new AppError("Post not found", 404);
 
     const department = await getUserDepartment(user.id, user.role, client);

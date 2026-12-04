@@ -271,12 +271,8 @@ export const likePost = async (postId, user) => {
     );
   }
 
-  const like = await communityRepo.addLike(postId, user.id);
-  if (!like) {
-    // It hit ON CONFLICT DO NOTHING, meaning it was already liked
-    throw new AppError("You have already liked this post", 400);
-  }
-
+  await communityRepo.addLike(postId, user.id);
+  // Idempotent: whether newly inserted or already existing (ON CONFLICT DO NOTHING), post is now liked
   return { message: "Post liked successfully" };
 };
 

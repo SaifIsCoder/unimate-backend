@@ -71,7 +71,7 @@ In Render Dashboard → **Environment**, add the following variables:
 |---|---|---|---|
 | `NODE_ENV` | **Yes** | `production` | Enables production optimizations, secure error masking, and rate limiting. |
 | `PORT` | **Yes** | `10000` | Render assigns this automatically; our server binds to `0.0.0.0:$PORT`. |
-| `DATABASE_URL` | **Yes** | `***REDACTED***ql://***REDACTED***.[ref]:***REDACTED***@aws-0-[region].pooler.supabase.com:6543/***REDACTED***` | Supabase **Transaction pooler** URI (port 6543). |
+| `DATABASE_URL` | **Yes** | `postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres` | Supabase **Transaction pooler** URI (port 6543). |
 | `JWT_SECRET` | **Yes** | `[generated 64-char hex string]` | Signs short-lived access tokens (1 day). |
 | `JWT_REFRESH_SECRET` | **Yes** | `[distinct 64-char hex string]` | Signs long-lived refresh tokens (7 days). **Must be different from JWT_SECRET**. |
 | `CORS_ORIGINS` | **Yes** | `https://admin.unimate.app,https://student.unimate.app` | Comma-separated list of approved web origins (no trailing slash). |
@@ -211,7 +211,7 @@ HTTP/2 404
 - **Cause:** One of the required environment variables is not configured in the Render dashboard.
 - **Fix:** Go to **Environment** in the Render service settings and verify `DATABASE_URL` and `JWT_SECRET` are present.
 
-### 2. `error: password authentication failed for user "***REDACTED***"`
+### 2. `error: password authentication failed for user "postgres"`
 - **Cause:** The database password in `DATABASE_URL` is incorrect or contains special characters that were not percent-encoded (e.g., `@` encoded as `%40`).
 - **Fix:** Reset the database password in the Supabase Dashboard, URL-encode special characters, and update `DATABASE_URL`.
 

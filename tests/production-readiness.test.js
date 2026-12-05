@@ -6,7 +6,7 @@ import jwt from "jsonwebtoken";
 // Set test environment variables before loading app
 process.env.NODE_ENV = "test";
 process.env.PORT = "0"; // ephemeral port
-process.env.DATABASE_URL = process.env.DATABASE_URL || "***REDACTED***ql://***REDACTED***:***REDACTED***@localhost:5432/test";
+process.env.DATABASE_URL = process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/test";
 process.env.JWT_SECRET = "test-access-token-secret-very-long-32-chars";
 process.env.JWT_REFRESH_SECRET = "test-refresh-token-secret-very-long-32-chars";
 process.env.CORS_ORIGINS = "http://localhost:3000,https://unimate.test";
@@ -97,7 +97,7 @@ describe("uniMate Production Readiness Test Suite", () => {
       };
 
       // Simulate a raw PostgreSQL internal syntax error
-      const pgError = new Error("syntax error at or near 'SELECT' in column ***REDACTED***");
+      const pgError = new Error("syntax error at or near 'SELECT' in column postgres");
       pgError.code = "42601";
       pgError.table = "users";
 

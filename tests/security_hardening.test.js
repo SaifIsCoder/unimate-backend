@@ -196,9 +196,9 @@ describe("Security Hardening Regression Suite", () => {
       );
     });
 
-    it("seed_full_it_data.js has no hardcoded ***REDACTED*** and enforces env + prod guard", () => {
+    it("seed_full_it_data.js has no hardcoded password123 and enforces env + prod guard", () => {
       const seedSrc = fs.readFileSync(path.resolve("src/seed_full_it_data.js"), "utf8");
-      assert.equal(seedSrc.includes("***REDACTED***"), false);
+      assert.equal(seedSrc.includes("password123"), false);
       assert.ok(seedSrc.includes("SEED_DEFAULT_PASSWORD"));
       assert.ok(seedSrc.includes('NODE_ENV === "production"'));
     });

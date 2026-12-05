@@ -13,6 +13,17 @@ export const findUserById = async (id) => {
   return result.rows[0] || null;
 };
 
+export const findAuthContextById = async (id) => {
+  const result = await pool.query(
+    `SELECT u.id, u.role, u.is_active, a.department_id AS admin_department_id
+     FROM users u
+     LEFT JOIN admins a ON a.user_id = u.id
+     WHERE u.id = $1`,
+    [id],
+  );
+  return result.rows[0] || null;
+};
+
 export const findStudentByUserId = async (userId) => {
   const result = await pool.query(`SELECT * FROM students WHERE user_id = $1`, [
     userId,

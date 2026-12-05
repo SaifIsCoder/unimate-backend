@@ -66,15 +66,16 @@ export const getBySemester = async (
   { page = 1, limit = 20 } = {},
 ) => {
   const offset = (page - 1) * limit;
-  const result = await pool.query(
-    `SELECT * FROM announcements WHERE semester = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
-    [semester, limit, offset],
-  );
-
-  const countRes = await pool.query(
-    `SELECT COUNT(*)::int AS total FROM announcements WHERE semester = $1`,
-    [semester],
-  );
+  const [result, countRes] = await Promise.all([
+    pool.query(
+      `SELECT * FROM announcements WHERE semester = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [semester, limit, offset],
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS total FROM announcements WHERE semester = $1`,
+      [semester],
+    ),
+  ]);
 
   return {
     data: result.rows,
@@ -87,15 +88,16 @@ export const getByDepartment = async (
   { page = 1, limit = 20 } = {},
 ) => {
   const offset = (page - 1) * limit;
-  const result = await pool.query(
-    `SELECT * FROM announcements WHERE department_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
-    [departmentId, limit, offset],
-  );
-
-  const countRes = await pool.query(
-    `SELECT COUNT(*)::int AS total FROM announcements WHERE department_id = $1`,
-    [departmentId],
-  );
+  const [result, countRes] = await Promise.all([
+    pool.query(
+      `SELECT * FROM announcements WHERE department_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
+      [departmentId, limit, offset],
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS total FROM announcements WHERE department_id = $1`,
+      [departmentId],
+    ),
+  ]);
 
   return {
     data: result.rows,
@@ -113,12 +115,13 @@ export const findById = async (id) => {
 
 export const getRecent = async ({ page = 1, limit = 20 } = {}) => {
   const offset = (page - 1) * limit;
-  const result = await pool.query(
-    `SELECT * FROM announcements ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
-    [limit, offset],
-  );
-
-  const countRes = await pool.query(`SELECT COUNT(*)::int AS total FROM announcements`);
+  const [result, countRes] = await Promise.all([
+    pool.query(
+      `SELECT * FROM announcements ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    ),
+    pool.query(`SELECT COUNT(*)::int AS total FROM announcements`),
+  ]);
 
   return {
     data: result.rows,
@@ -153,13 +156,15 @@ export const getRelevantForStudent = async (
   `;
   const values = [departmentId, offeringIds, semesters, recentHours];
   const offset = (page - 1) * limit;
-  const result = await pool.query(
-    `SELECT a.* ${visibleAnnouncements}
-     ORDER BY a.created_at DESC, a.id
-     LIMIT $5 OFFSET $6`,
-    [...values, limit, offset],
-  );
-  const countResult = await pool.query(`SELECT COUNT(*)::int AS total ${visibleAnnouncements}`, values);
+  const [result, countResult] = await Promise.all([
+    pool.query(
+      `SELECT a.* ${visibleAnnouncements}
+       ORDER BY a.created_at DESC, a.id
+       LIMIT $5 OFFSET $6`,
+      [...values, limit, offset],
+    ),
+    pool.query(`SELECT COUNT(*)::int AS total ${visibleAnnouncements}`, values),
+  ]);
 
   return {
     data: result.rows,

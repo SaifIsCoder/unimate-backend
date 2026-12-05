@@ -419,36 +419,35 @@ export const getMyGradesSummary = async (userId) => {
     academicStanding: transcript.academic_standing,
     academic_standing: transcript.academic_standing,
     semesters,
-    courses: await Promise.all(transcript.courses.map(async c => {
-      let components = [];
-      let calculation = {};
-      try {
-        const details = await getMyCourseGradeDetails(userId, c.course_id);
-        components = details.components;
-        calculation = details.calculation;
-      } catch (err) {
-        if (err.statusCode === 404) {
-          // Fallback if not found in active enrollment (e.g. past semester)
-        } else {
-          throw err;
-        }
-      }
+    courses: transcript.courses.map((c) => {
+      const components = (c.grades || []).map((grade) => {
+        const score = Number(grade.score);
+        const maxScore = Number(grade.max_score);
+        return {
+          id: grade.id,
+          assessmentType: grade.assessment_type,
+          title: grade.title,
+          score,
+          maxScore,
+          percentage: maxScore > 0 ? Number(((score / maxScore) * 100).toFixed(2)) : 0,
+        };
+      });
 
       // Calculate progress percentage dynamically based on course weights and graded components
-      const weights = calculation?.weights || {
+      const weights = c.weights || {
         mid_weight: 30,
         sessional_weight: 20,
         final_weight: 50,
-        practical_weight: 0
+        practical_weight: 0,
       };
 
       let progress = 0;
       let sessionalCount = 0;
-      components.forEach(comp => {
-         if (comp.assessmentType === 'midterm') progress += Number(weights.mid_weight) || 30;
-         else if (comp.assessmentType === 'final') progress += Number(weights.final_weight) || 50;
-         else if (comp.assessmentType === 'practical') progress += Number(weights.practical_weight) || 0;
-         else sessionalCount++;
+      components.forEach((comp) => {
+        if (comp.assessmentType === "midterm") progress += Number(weights.mid_weight) || 30;
+        else if (comp.assessmentType === "final") progress += Number(weights.final_weight) || 50;
+        else if (comp.assessmentType === "practical") progress += Number(weights.practical_weight) || 0;
+        else sessionalCount++;
       });
       if (sessionalCount > 0) progress += Number(weights.sessional_weight) || 20;
 
@@ -461,9 +460,9 @@ export const getMyGradesSummary = async (userId) => {
         grade: c.letter_grade,
         gpa: c.grade_point,
         progress: Math.min(100, progress),
-        components
+        components,
       };
-    }))
+    }),
   };
 };
 

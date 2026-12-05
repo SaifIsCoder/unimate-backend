@@ -163,8 +163,10 @@ export const getTeacherSchedules = async (userId) => {
     throw new AppError("Teacher profile not found", 404);
   }
 
-  const schedules = await scheduleRepository.findSchedulesByTeacher(teacher.id);
-  const exceptions = await scheduleRepository.findExceptionsByTeacher(teacher.id);
+  const [schedules, exceptions] = await Promise.all([
+    scheduleRepository.findSchedulesByTeacher(teacher.id),
+    scheduleRepository.findExceptionsByTeacher(teacher.id),
+  ]);
 
   const days = schedules.reduce((acc, schedule) => {
     if (!acc[schedule.day_of_week]) {
@@ -205,8 +207,10 @@ export const getStudentSchedulesByStudentId = async (studentId) => {
     throw new AppError("Student not found", 404);
   }
 
-  const schedules = await scheduleRepository.findSchedulesByStudent(studentId);
-  const exceptions = await scheduleRepository.findExceptionsByStudent(studentId);
+  const [schedules, exceptions] = await Promise.all([
+    scheduleRepository.findSchedulesByStudent(studentId),
+    scheduleRepository.findExceptionsByStudent(studentId),
+  ]);
   const days = schedules.reduce((acc, schedule) => {
     if (!acc[schedule.day_of_week]) {
       acc[schedule.day_of_week] = [];
@@ -242,8 +246,10 @@ export const getStudentSchedules = async (userId) => {
     throw new AppError("Student profile not found", 404);
   }
 
-  const schedules = await scheduleRepository.findSchedulesByStudent(student.id);
-  const exceptions = await scheduleRepository.findExceptionsByStudent(student.id);
+  const [schedules, exceptions] = await Promise.all([
+    scheduleRepository.findSchedulesByStudent(student.id),
+    scheduleRepository.findExceptionsByStudent(student.id),
+  ]);
   const days = schedules.reduce((acc, schedule) => {
     if (!acc[schedule.day_of_week]) {
       acc[schedule.day_of_week] = [];

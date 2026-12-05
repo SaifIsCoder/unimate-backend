@@ -25,27 +25,7 @@ Items: ${JSON.stringify(items)}`,
 
 // ── SHARED HELPER: Fetch Aggregated Student Data ──────────────────────────────
 
-const fetchStudentAcademicProfile = async (userId, now = new Date()) => {
-  const student = await studentRepository.findByUserId(userId);
-  if (!student) {
-    throw new AppError("Student profile not found", 404);
-  }
-
-  // 1. Fetch academic grades and compute transcript
-  const rawTranscript = await gradesRepository.findTranscriptDataForStudent(student.id);
-  const transcript = academicRules.transformTranscriptData(rawTranscript);
-
-  // 2. Fetch assignments
-  const assignmentsList = await assignmentRepository.findAssignmentsByStudent(student.id);
-  const assignments = assignmentsList.map(item => {
-    let status = item.status;
-    if (status === 'pending' && new Date(item.due) < now) {
-      status = 'overdue';
-    }
-    return { ...item, status };
-  });
-
-  // 3. Fetch course attendance
+const fetchStudentAcademicProfileForStudent = async (student, now = new Date()) => {
   const attendanceQuery = `
     SELECT 
       e.offering_id,
@@ -63,7 +43,22 @@ const fetchStudentAcademicProfile = async (userId, now = new Date()) => {
     WHERE e.student_id = $1 AND e.status = 'enrolled'
     GROUP BY e.id, e.offering_id, c.code, c.title
   `;
-  const attendanceResult = await pool.query(attendanceQuery, [student.id, now.toISOString().slice(0, 10)]);
+
+  // Fetch grades, assignments, and attendance concurrently
+  const [rawTranscript, assignmentsList, attendanceResult] = await Promise.all([
+    gradesRepository.findTranscriptDataForStudent(student.id),
+    assignmentRepository.findAssignmentsByStudent(student.id),
+    pool.query(attendanceQuery, [student.id, now.toISOString().slice(0, 10)]),
+  ]);
+
+  const transcript = academicRules.transformTranscriptData(rawTranscript);
+  const assignments = assignmentsList.map(item => {
+    let status = item.status;
+    if (status === 'pending' && new Date(item.due) < now) {
+      status = 'overdue';
+    }
+    return { ...item, status };
+  });
   
   let totalLectures = 0;
   let totalPresent = 0;
@@ -118,12 +113,26 @@ const fetchStudentAcademicProfile = async (userId, now = new Date()) => {
   };
 };
 
+const fetchStudentAcademicProfile = async (userId, now = new Date()) => {
+  const student = await studentRepository.findByUserId(userId);
+  if (!student) {
+    throw new AppError("Student profile not found", 404);
+  }
+  return fetchStudentAcademicProfileForStudent(student, now);
+};
+
 // ── 1. DAILY BRIEFING ENGINE (`GET /ai/briefing`) ─────────────────────────────
 
 export const getBriefing = async (userId) => {
   const now = new Date();
-  const profile = await fetchStudentAcademicProfile(userId, now);
-  const timetable = await getResolvedStudentTimetable(profile.student.id, now.toISOString().slice(0, 10));
+  const student = await studentRepository.findByUserId(userId);
+  if (!student) {
+    throw new AppError("Student profile not found", 404);
+  }
+  const [profile, timetable] = await Promise.all([
+    fetchStudentAcademicProfileForStudent(student, now),
+    getResolvedStudentTimetable(student.id, now.toISOString().slice(0, 10)),
+  ]);
   const classes = timetable.filter((slot) => !slot.isCancelled);
   const classDetails = classes.map((slot) => {
     const time = `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`;

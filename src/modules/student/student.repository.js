@@ -81,17 +81,6 @@ export const findAll = async (limit = 20, offset = 0, filters = {}, client = poo
   const offsetIdx = values.length + 2;
   values.push(limit, offset);
 
-  const result = await client.query(
-    `SELECT s.*, u.name, u.email, u.role, u.is_active, u.avatar_url, d.name AS department_name, d.code AS department_code
-     FROM students s
-     JOIN users u ON u.id = s.user_id
-     LEFT JOIN departments d ON d.id = s.department_id
-     ${whereClause}
-     ${orderBy}
-     LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-     values
-  );
-  
   const countValues = values.slice(0, values.length - 2);
   const countQuery = `SELECT COUNT(*)::int as total
      FROM students s
@@ -99,7 +88,19 @@ export const findAll = async (limit = 20, offset = 0, filters = {}, client = poo
      LEFT JOIN departments d ON d.id = s.department_id
      ${whereClause}`;
 
-  const countResult = await client.query(countQuery, countValues);
+  const [result, countResult] = await Promise.all([
+    client.query(
+      `SELECT s.*, u.name, u.email, u.role, u.is_active, u.avatar_url, d.name AS department_name, d.code AS department_code
+       FROM students s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN departments d ON d.id = s.department_id
+       ${whereClause}
+       ${orderBy}
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+       values
+    ),
+    client.query(countQuery, countValues),
+  ]);
   const total = countResult.rows[0].total;
 
   return {

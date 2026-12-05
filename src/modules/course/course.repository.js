@@ -18,22 +18,23 @@ export const findAll = async (limit = 20, offset = 0, departmentId = null) => {
     values.push(departmentId);
   }
 
-  const result = await pool.query(
-    `SELECT c.*, d.name AS department_name, d.code AS department_code
-     FROM courses c
-     LEFT JOIN departments d ON d.id = c.department_id
-     ${whereClause}
-     ORDER BY c.id DESC
-     LIMIT $1 OFFSET $2`,
-     values
-  );
-  
   const countQuery = departmentId 
     ? `SELECT COUNT(*)::int as total FROM courses WHERE department_id = $1` 
     : `SELECT COUNT(*)::int as total FROM courses`;
   const countValues = departmentId ? [departmentId] : [];
-  
-  const countResult = await pool.query(countQuery, countValues);
+
+  const [result, countResult] = await Promise.all([
+    pool.query(
+      `SELECT c.*, d.name AS department_name, d.code AS department_code
+       FROM courses c
+       LEFT JOIN departments d ON d.id = c.department_id
+       ${whereClause}
+       ORDER BY c.id DESC
+       LIMIT $1 OFFSET $2`,
+       values
+    ),
+    pool.query(countQuery, countValues),
+  ]);
   const total = countResult.rows[0].total;
 
   return {

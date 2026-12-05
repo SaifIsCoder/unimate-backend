@@ -35,26 +35,28 @@ export const findAll = async (filters = {}, limit = 20, offset = 0) => {
   
   values.push(limit, offset);
   
-  const result = await pool.query(
-    `SELECT co.*, c.code AS course_code, c.title AS course_title,
-            t.id AS teacher_profile_id, u.email AS teacher_email
-     FROM course_offerings co
-     JOIN courses c ON c.id = co.course_id
-     LEFT JOIN teachers t ON t.id = co.teacher_id
-     LEFT JOIN users u ON u.id = t.user_id
-     ${whereClause}
-     ORDER BY co.id DESC
-     LIMIT $${values.length - 1} OFFSET $${values.length}`,
-    values
-  );
-
   const countQuery = `
     SELECT COUNT(*)::int as total 
     FROM course_offerings co
     JOIN courses c ON c.id = co.course_id 
     ${whereClause}
   `;
-  const countResult = await pool.query(countQuery, countValues);
+
+  const [result, countResult] = await Promise.all([
+    pool.query(
+      `SELECT co.*, c.code AS course_code, c.title AS course_title,
+              t.id AS teacher_profile_id, u.email AS teacher_email
+       FROM course_offerings co
+       JOIN courses c ON c.id = co.course_id
+       LEFT JOIN teachers t ON t.id = co.teacher_id
+       LEFT JOIN users u ON u.id = t.user_id
+       ${whereClause}
+       ORDER BY co.id DESC
+       LIMIT $${values.length - 1} OFFSET $${values.length}`,
+      values
+    ),
+    pool.query(countQuery, countValues),
+  ]);
   const total = countResult.rows[0].total;
 
   return {

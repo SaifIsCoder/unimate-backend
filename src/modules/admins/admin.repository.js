@@ -16,17 +16,18 @@ export const createWithClient = async (client, data) => {
 };
 
 export const findAll = async (limit = 20, offset = 0, client = pool) => {
-  const result = await client.query(
-    `SELECT a.*, u.email, u.role, u.is_active, d.name AS department_name, d.code AS department_code
-     FROM admins a
-     JOIN users u ON u.id = a.user_id
-     LEFT JOIN departments d ON d.id = a.department_id
-     ORDER BY a.created_at DESC
-     LIMIT $1 OFFSET $2`,
-     [limit, offset]
-  );
-  
-  const countResult = await client.query(`SELECT COUNT(*)::int as total FROM admins`);
+  const [result, countResult] = await Promise.all([
+    client.query(
+      `SELECT a.*, u.email, u.role, u.is_active, d.name AS department_name, d.code AS department_code
+       FROM admins a
+       JOIN users u ON u.id = a.user_id
+       LEFT JOIN departments d ON d.id = a.department_id
+       ORDER BY a.created_at DESC
+       LIMIT $1 OFFSET $2`,
+       [limit, offset]
+    ),
+    client.query(`SELECT COUNT(*)::int as total FROM admins`),
+  ]);
   const total = countResult.rows[0].total;
 
   return {

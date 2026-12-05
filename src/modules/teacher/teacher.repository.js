@@ -24,23 +24,24 @@ export const findAll = async (limit = 20, offset = 0, departmentId = null, clien
     values.push(departmentId);
   }
 
-  const result = await client.query(
-    `SELECT t.*, u.email, u.role, d.name AS department_name, d.code AS department_code
-     FROM teachers t
-     JOIN users u ON u.id = t.user_id
-     LEFT JOIN departments d ON d.id = t.department_id
-     ${whereClause}
-     ORDER BY t.id DESC
-     LIMIT $1 OFFSET $2`,
-     values
-  );
-  
   const countQuery = departmentId
     ? `SELECT COUNT(*)::int as total FROM teachers t WHERE t.department_id = $1`
     : `SELECT COUNT(*)::int as total FROM teachers`;
   const countValues = departmentId ? [departmentId] : [];
 
-  const countResult = await client.query(countQuery, countValues);
+  const [result, countResult] = await Promise.all([
+    client.query(
+      `SELECT t.*, u.email, u.role, d.name AS department_name, d.code AS department_code
+       FROM teachers t
+       JOIN users u ON u.id = t.user_id
+       LEFT JOIN departments d ON d.id = t.department_id
+       ${whereClause}
+       ORDER BY t.id DESC
+       LIMIT $1 OFFSET $2`,
+       values
+    ),
+    client.query(countQuery, countValues),
+  ]);
   const total = countResult.rows[0].total;
 
   return {

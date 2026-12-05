@@ -19,8 +19,8 @@ const authMiddleware = async (req, res, next) => {
       return next(new AppError("Invalid token type", 401));
     }
     
-    // Check if user still exists and is active
-    const user = await authRepository.findUserById(payload.id);
+    // Check if user still exists and is active (and load admin department in 1 round-trip)
+    const user = await authRepository.findAuthContextById(payload.id);
     if (!user) {
       return next(new AppError("User account no longer exists", 401));
     }
@@ -34,11 +34,8 @@ const authMiddleware = async (req, res, next) => {
       role: user.role,
     };
 
-    if (user.role === "admin") {
-      const adminRecord = await authRepository.findAdminByUserId(user.id);
-      if (adminRecord) {
-        req.user.department_id = adminRecord.department_id;
-      }
+    if (user.role === "admin" && user.admin_department_id !== null && user.admin_department_id !== undefined) {
+      req.user.department_id = user.admin_department_id;
     }
 
     return next();

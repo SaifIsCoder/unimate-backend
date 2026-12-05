@@ -9,9 +9,8 @@ export const emptyBody = Joi.object({});
 // GPA is scored on the 4.0 scale enforced by utils/academic-rules.js.
 const targetCgpa = Joi.number().min(0).max(4);
 
-// students.study_intensity is a free-text column (no DB enum), so this is only
-// length-bounded rather than restricted to a guessed vocabulary.
-const studyIntensity = Joi.string().trim().max(30);
+// Matches DB check constraint students_study_intensity_check.
+const studyIntensity = Joi.string().trim().valid("balanced", "high", "aggressive");
 
 export const copilotBody = Joi.object({
   query: Joi.string().trim().min(1).max(2000).required(),

@@ -54,8 +54,8 @@ export const myCourseParams = Joi.object({
 
 // Both columns are written with COALESCE, so either field alone is a valid
 // partial update — but sending neither is a no-op and is rejected.
-// study_intensity is a free-text column (no DB enum), so it is only length-bounded.
+// Matches DB check constraint students_study_intensity_check.
 export const updateGpaGoalsSchema = Joi.object({
   targetCgpa: Joi.number().min(0).max(4),
-  studyIntensity: Joi.string().trim().max(30),
+  studyIntensity: Joi.string().trim().valid("balanced", "high", "aggressive"),
 }).min(1);

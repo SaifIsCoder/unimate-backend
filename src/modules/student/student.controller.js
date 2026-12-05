@@ -16,19 +16,17 @@ export const getStudents = async (req, res) => {
 };
 
 export const getMe = async (req, res) => {
-  console.log(req.user);
-  console.log("controller",req.user.id);
   const student = await studentService.getStudentByUserId(req.user.id);
   return sendSuccess(res, student);
 };
 
 export const getStudentById = async (req, res) => {
-  const student = await studentService.getStudentById(req.params.id);
+  const student = await studentService.getStudentById(req.params.id, req.user);
   return sendSuccess(res, student);
 };
 
 export const getStudentEnrollments = async (req, res) => {
-  const enrollments = await studentService.getStudentEnrollments(req.params.id);
+  const enrollments = await studentService.getStudentEnrollments(req.params.id, req.user);
   return sendSuccess(res, enrollments);
 };
 
@@ -38,12 +36,12 @@ export const getMyEnrollments = async (req, res) => {
 };
 
 export const updateStudent = async (req, res) => {
-  const student = await studentService.updateStudent(req.params.id, req.body);
+  const student = await studentService.updateStudent(req.params.id, req.body, req.user);
   return sendSuccess(res, student);
 };
 
 export const deleteStudent = async (req, res) => {
-  await studentService.deleteStudent(req.params.id);
+  await studentService.deleteStudent(req.params.id, req.user);
   return sendSuccess(res, { message: "Student profile deleted successfully" });
 };
 

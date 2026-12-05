@@ -371,6 +371,22 @@ describe("Security, RBAC, Student Data Isolation & Cross-Offering Authorization 
       assert.ok(Array.isArray(res.body.data));
     });
 
+    it("Student A calling GET /grades/my/transcript returns 200 with Student A's transcript", async () => {
+      const res = await api("GET", "/api/v1/grades/my/transcript", { token: tokens.studentA });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.success, true);
+      assert.ok(res.body.data);
+    });
+
+    it("Student A calling POST /grades/my/gpa-goals rejects invalid studyIntensity with 400 (not 500)", async () => {
+      const res = await api("POST", "/api/v1/grades/my/gpa-goals", {
+        token: tokens.studentA,
+        body: { targetCgpa: 3.5, studyIntensity: "invalid_mode" },
+      });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.success, false);
+    });
+
     it("Student A requesting offering attendance stats only receives their own record, filtering out Student B", async () => {
       // Both Student A and Student B are enrolled in OFFERING_1_ID
       const res = await api("GET", `/api/v1/attendance/offering/${OFFERING_1_ID}`, {

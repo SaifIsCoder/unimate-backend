@@ -3,7 +3,11 @@ import authMiddleware from "../../middlewares/auth.middleware.js";
 import roleMiddleware from "../../middlewares/role.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 import asyncHandler from "../../utils/asyncHandler.js";
+import { AppError } from "../../utils/app-error.js";
+import { sendSuccess } from "../../utils/response.js";
+import * as studentRepository from "../student/student.repository.js";
 import * as gradesController from "./grades.controller.js";
+import * as gradesService from "./grades.service.js";
 import * as validation from "./grades.validation.js";
 
 const router = Router();

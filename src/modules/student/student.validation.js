@@ -47,5 +47,5 @@ export const updateStudentBody = Joi.object({
   guardian_relation: Joi.string().trim().max(50).allow(null, "").optional(),
   emergency_phone: Joi.string().trim().max(50).allow(null, "").optional(),
   target_cgpa: Joi.number().min(0).max(4).allow(null).optional(),
-  study_intensity: Joi.string().trim().max(50).allow(null, "").optional(),
+  study_intensity: Joi.string().trim().valid("balanced", "high", "aggressive").allow(null).optional(),
 }).min(1);

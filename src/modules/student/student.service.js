@@ -1,4 +1,4 @@
-import { STUDENT } from "../../constants/roles.js";
+import { ADMIN, STUDENT } from "../../constants/roles.js";
 import { AppError } from "../../utils/app-error.js";
 import { omitUndefined } from "../../utils/sql.helpers.js";
 import * as studentRepository from "./student.repository.js";
@@ -126,13 +126,28 @@ export const getStudents = async (query = {}) => {
   return studentRepository.findAll(limit, offset, query);
 };
 
-export const getStudentById = async (id) => {
+const assertAdminDepartmentAccess = (student, requester) => {
+  if (requester?.role !== ADMIN) {
+    return;
+  }
+
+  if (
+    requester.department_id === null ||
+    requester.department_id === undefined ||
+    Number(student.department_id) !== Number(requester.department_id)
+  ) {
+    throw new AppError("Access denied: student belongs to another department", 403);
+  }
+};
+
+export const getStudentById = async (id, requester) => {
   const student = await studentRepository.findById(id);
 
   if (!student) {
     throw new AppError("Student not found", 404);
   }
 
+  assertAdminDepartmentAccess(student, requester);
   return buildFullStudentProfile(student);
 };
 
@@ -145,13 +160,14 @@ export const getStudentByUserId = async (userId) => {
   return buildFullStudentProfile(student);
 };
 
-export const getStudentEnrollments = async (id) => {
+export const getStudentEnrollments = async (id, requester) => {
   const student = await studentRepository.findById(id);
 
   if (!student) {
     throw new AppError("Student not found", 404);
   }
 
+  assertAdminDepartmentAccess(student, requester);
   return studentRepository.getEnrollments(id);
 };
 
@@ -169,12 +185,14 @@ export const getStudentEnrollmentsByUserId = async (userId) => {
   return studentRepository.getEnrollments(student.id);
 };
 
-export const updateStudent = async (id, payload) => {
+export const updateStudent = async (id, payload, requester) => {
   const existingStudent = await studentRepository.findById(id);
 
   if (!existingStudent) {
     throw new AppError("Student not found", 404);
   }
+
+  assertAdminDepartmentAccess(existingStudent, requester);
 
   if (payload.user_id) {
     await assertStudentUser(payload.user_id);
@@ -183,7 +201,14 @@ export const updateStudent = async (id, payload) => {
   const data = omitUndefined(payload);
   return studentRepository.update(id, data);
 };
-export const deleteStudent = async (id) => {
+export const deleteStudent = async (id, requester) => {
+  const existingStudent = await studentRepository.findById(id);
+
+  if (!existingStudent) {
+    throw new AppError("Student profile not found", 404);
+  }
+
+  assertAdminDepartmentAccess(existingStudent, requester);
   const student = await studentRepository.remove(id);
 
   if (!student) {

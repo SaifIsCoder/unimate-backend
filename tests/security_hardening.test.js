@@ -446,4 +446,83 @@ describe("Security Hardening Regression Suite", () => {
       }
     });
   });
+
+  describe("8. Admin Department Isolation on Student Detail Endpoints", () => {
+    it("blocks regular admin from reading students outside their department while allowing super_admin", async () => {
+      const originalQuery = pool.query.bind(pool);
+      const deptAStudent = {
+        id: "30000000-0000-0000-0000-000000000001",
+        user_id: "10000000-0000-0000-0000-000000000011",
+        roll_number: "CS-1",
+        batch: 2024,
+        department_id: 1,
+        email: "a@unimate.test",
+        name: "Student A",
+      };
+      const deptBStudent = {
+        id: "30000000-0000-0000-0000-000000000002",
+        user_id: "10000000-0000-0000-0000-000000000012",
+        roll_number: "IT-1",
+        batch: 2024,
+        department_id: 2,
+        email: "b@unimate.test",
+        name: "Student B",
+      };
+
+      pool.query = async (sql, params = []) => {
+        if (/FROM users u[\s\S]*LEFT JOIN admins/i.test(sql)) {
+          if (params[0] === "10000000-0000-0000-0000-000000000091") {
+            return {
+              rows: [{ id: params[0], role: "admin", is_active: true, admin_department_id: 1 }],
+            };
+          }
+          return {
+            rows: [{ id: params[0], role: "super_admin", is_active: true, admin_department_id: null }],
+          };
+        }
+        if (/FROM students s[\s\S]*WHERE s\.id = \$1/i.test(sql)) {
+          return {
+            rows: params[0] === deptBStudent.id ? [deptBStudent] : [deptAStudent],
+          };
+        }
+        if (/FROM enrollments e/i.test(sql) || /FROM grades/i.test(sql)) {
+          return { rows: [] };
+        }
+        if (/COUNT\(ar\.id\)/i.test(sql)) {
+          return { rows: [{ present_count: 0, leave_count: 0, total_lectures: 0 }] };
+        }
+        return { rows: [] };
+      };
+
+      const { default: app } = await import("../src/app.js");
+      const server = app.listen(0);
+      const { port } = server.address();
+
+      try {
+        const deptAdminToken = makeToken({
+          id: "10000000-0000-0000-0000-000000000091",
+          role: "admin",
+          type: "access",
+        });
+        const superAdminToken = makeToken({
+          id: "10000000-0000-0000-0000-000000000092",
+          role: "super_admin",
+          type: "access",
+        });
+
+        const crossRes = await fetch(`http://127.0.0.1:${port}/api/v1/students/${deptBStudent.id}`, {
+          headers: { Authorization: `Bearer ${deptAdminToken}` },
+        });
+        assert.equal(crossRes.status, 403);
+
+        const superRes = await fetch(`http://127.0.0.1:${port}/api/v1/students/${deptBStudent.id}`, {
+          headers: { Authorization: `Bearer ${superAdminToken}` },
+        });
+        assert.equal(superRes.status, 200);
+      } finally {
+        pool.query = originalQuery;
+        await new Promise((resolve) => server.close(resolve));
+      }
+    });
+  });
 });

@@ -12,7 +12,12 @@ const authMiddleware = async (req, res, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, env.jwtSecret);
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
+
+    // Reject refresh or other non-access tokens presented as Bearer access tokens
+    if (payload.type && payload.type !== "access") {
+      return next(new AppError("Invalid token type", 401));
+    }
     
     // Check if user still exists and is active
     const user = await authRepository.findUserById(payload.id);

@@ -27,12 +27,12 @@ export const getUserById = async (req, res) => {
 };
 
 export const updateUser = async (req, res) => {
-  const user = await userService.updateUser(req.params.id, req.body);
+  const user = await userService.updateUser(req.params.id, req.body, req.user);
   return sendSuccess(res, user);
 };
 
 export const deleteUser = async (req, res) => {
-  const user = await userService.softDeleteUser(req.params.id);
+  const user = await userService.softDeleteUser(req.params.id, req.user);
   return sendSuccess(res, user);
 };
 

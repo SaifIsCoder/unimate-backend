@@ -4,7 +4,7 @@ export const createPostSchema = Joi.object({
   title: Joi.string().min(3).max(255).required(),
   content: Joi.string().min(3).required(),
   type: Joi.string().optional(),
-  image_url: Joi.string().uri().allow(null, "").optional()
+  image_url: Joi.string().uri({ scheme: ["http", "https"] }).allow(null, "").optional()
 });
 
 export const updatePostSchema = Joi.object({

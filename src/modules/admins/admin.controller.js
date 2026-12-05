@@ -12,7 +12,7 @@ export const getAdminById = async (req, res) => {
 };
 
 export const updateAdmin = async (req, res) => {
-  const admin = await adminService.updateAdmin(req.params.id, req.body);
+  const admin = await adminService.updateAdmin(req.params.id, req.body, req.user);
   return sendSuccess(res, admin);
 };
 

@@ -82,11 +82,30 @@ export const getUserById = async (id) => {
   return user;
 };
 
-export const updateUser = async (id, payload) => {
+export const updateUser = async (id, payload, requester) => {
   const existingUser = await userRepository.findById(id);
 
   if (!existingUser) {
     throw new AppError("User not found", 404);
+  }
+
+  const isRequesterSuperAdmin = requester?.role === SUPER_ADMIN;
+  const isSelf = String(existingUser.id).toLowerCase() === String(requester?.id || "").toLowerCase();
+
+  if (existingUser.role === SUPER_ADMIN && !isRequesterSuperAdmin) {
+    throw new AppError("Only super admins can modify super admin accounts", 403);
+  }
+
+  if (existingUser.role === ADMIN && !isRequesterSuperAdmin && !isSelf) {
+    throw new AppError("Only super admins can modify other admin accounts", 403);
+  }
+
+  if (
+    payload.role !== undefined &&
+    [ADMIN, SUPER_ADMIN].includes(payload.role) &&
+    !isRequesterSuperAdmin
+  ) {
+    throw new AppError("Only super admins can assign admin roles", 403);
   }
 
   if (payload.email) {
@@ -110,7 +129,24 @@ export const updateUser = async (id, payload) => {
   return sanitizeUser(user);
 };
 
-export const softDeleteUser = async (id) => {
+export const softDeleteUser = async (id, requester) => {
+  const existingUser = await userRepository.findById(id);
+
+  if (!existingUser) {
+    throw new AppError("User not found", 404);
+  }
+
+  if (
+    [ADMIN, SUPER_ADMIN].includes(existingUser.role) &&
+    requester?.role !== SUPER_ADMIN
+  ) {
+    throw new AppError("Only super admins can delete admin accounts", 403);
+  }
+
+  if (String(existingUser.id).toLowerCase() === String(requester?.id || "").toLowerCase()) {
+    throw new AppError("Cannot delete your own account", 400);
+  }
+
   const user = await userRepository.softDelete(id);
 
   if (!user) {

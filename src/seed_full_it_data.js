@@ -2,13 +2,24 @@ import { pool } from "./config/db.js";
 import bcrypt from "bcryptjs";
 
 async function seed() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to run seed_full_it_data.js in production environment");
+  }
+
+  const seedPassword = process.env.SEED_DEFAULT_PASSWORD;
+  if (!seedPassword || seedPassword.length < 8) {
+    throw new Error(
+      "SEED_DEFAULT_PASSWORD environment variable must be set (min 8 chars) before running seed_full_it_data.js"
+    );
+  }
+
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
     console.log("=== Starting comprehensive test data population ===");
 
-    const defaultPasswordHash = await bcrypt.hash("***REDACTED***", 10);
+    const defaultPasswordHash = await bcrypt.hash(seedPassword, 10);
 
     // ── 1. Department ──────────────────────────────────────────────────────────
     let deptId = 8;
@@ -31,7 +42,7 @@ async function seed() {
       INSERT INTO users (email, password_hash, name, role, is_active, password_changed)
       VALUES ('admin.it@unimate.com', $1, 'Engr. Tariq Mehmood', 'admin', true, false)
       ON CONFLICT (email) DO UPDATE
-      SET name = 'Engr. Tariq Mehmood', password_hash = $1, role = 'admin', is_active = true
+      SET name = 'Engr. Tariq Mehmood', role = 'admin', is_active = true
       RETURNING id
     `, [defaultPasswordHash]);
     const adminUserId = adminUserRes.rows[0].id;
@@ -49,7 +60,7 @@ async function seed() {
       INSERT INTO users (email, password_hash, name, role, is_active, password_changed)
       VALUES ('teacher.it@unimate.com', $1, 'Dr. Sarah Ahmed', 'teacher', true, false)
       ON CONFLICT (email) DO UPDATE
-      SET name = 'Dr. Sarah Ahmed', password_hash = $1, role = 'teacher', is_active = true
+      SET name = 'Dr. Sarah Ahmed', role = 'teacher', is_active = true
       RETURNING id
     `, [defaultPasswordHash]);
     const teacherUserId = teacherUserRes.rows[0].id;
@@ -69,7 +80,7 @@ async function seed() {
       INSERT INTO users (email, password_hash, name, role, is_active, password_changed)
       VALUES ('student.it@unimate.com', $1, 'Hamza Ali', 'student', true, false)
       ON CONFLICT (email) DO UPDATE
-      SET name = 'Hamza Ali', password_hash = $1, role = 'student', is_active = true
+      SET name = 'Hamza Ali', role = 'student', is_active = true
       RETURNING id
     `, [defaultPasswordHash]);
     const studentUserId = studentUserRes.rows[0].id;

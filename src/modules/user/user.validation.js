@@ -13,7 +13,7 @@ export const emptyQuery = Joi.object({});
 
 export const updateMeBody = Joi.object({
   name: Joi.string().trim().max(100).allow(null, "").optional(),
-  avatar_url: Joi.string().uri().allow(null, "").optional(),
+  avatar_url: Joi.string().uri({ scheme: ["http", "https"] }).allow(null, "").optional(),
 }).min(1);
 
 export const createUserBody = Joi.object({

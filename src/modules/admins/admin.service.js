@@ -1,4 +1,4 @@
-import { isAdmin } from "../../constants/roles.js";
+import { SUPER_ADMIN, isAdmin } from "../../constants/roles.js";
 import { AppError } from "../../utils/app-error.js";
 import { omitUndefined } from "../../utils/sql.helpers.js";
 import * as adminRepository from "./admin.repository.js";
@@ -57,11 +57,26 @@ export const getAdminByUserId = async (userId) => {
   return admin;
 };
 
-export const updateAdmin = async (id, payload) => {
+export const updateAdmin = async (id, payload, requester) => {
   const existingAdmin = await adminRepository.findById(id);
 
   if (!existingAdmin) {
     throw new AppError("Admin profile not found", 404);
+  }
+
+  const isRequesterSuperAdmin = requester?.role === SUPER_ADMIN;
+  const isSelf = String(existingAdmin.user_id).toLowerCase() === String(requester?.id || "").toLowerCase();
+
+  if (!isRequesterSuperAdmin && !isSelf) {
+    throw new AppError("Only super admins can modify other admin profiles", 403);
+  }
+
+  if (
+    !isRequesterSuperAdmin &&
+    payload.user_id &&
+    String(payload.user_id).toLowerCase() !== String(existingAdmin.user_id).toLowerCase()
+  ) {
+    throw new AppError("Only super admins can reassign admin profile ownership", 403);
   }
 
   if (payload.user_id) {

@@ -71,8 +71,26 @@ router.post(
 );
 
 
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: process.env.NODE_ENV === "production" ? 30 : 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      message: "Too many token refresh attempts from this IP, please try again after 15 minutes",
+      type: "RateLimitError",
+    },
+  },
+  handler: (req, res, next, options) => {
+    return res.status(options.statusCode || 429).json(options.message);
+  },
+});
+
 router.post(
   "/refresh-token",
+  refreshLimiter,
   validate({ query: emptyQuery, body: refreshTokenBody }),
   asyncHandler(controller.refreshUnified),
 );
@@ -80,6 +98,7 @@ router.post(
 // Alias: the mobile client is configured to call POST /auth/refresh
 router.post(
   "/refresh",
+  refreshLimiter,
   validate({ query: emptyQuery, body: refreshTokenBody }),
   asyncHandler(controller.refreshUnified),
 );

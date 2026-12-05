@@ -70,3 +70,65 @@ export const setPassword = async (userId, passwordHash) => {
   );
   return result.rows[0] || null;
 };
+
+export const authSessionRepository = {
+  async createSession({ userId, familyId, jti, tokenHash, expiresAt }) {
+    const result = await pool.query(
+      `INSERT INTO auth_sessions (user_id, family_id, jti, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [userId, familyId, jti, tokenHash, expiresAt],
+    );
+    return result.rows[0] || null;
+  },
+
+  async findByJti(jti) {
+    const result = await pool.query(
+      `SELECT * FROM auth_sessions WHERE jti = $1`,
+      [jti],
+    );
+    return result.rows[0] || null;
+  },
+
+  async rotateSession({ jti, replacedByJti }) {
+    const result = await pool.query(
+      `UPDATE auth_sessions
+       SET revoked_at = NOW(), replaced_by_jti = $2
+       WHERE jti = $1 AND revoked_at IS NULL
+       RETURNING *`,
+      [jti, replacedByJti],
+    );
+    return result.rows[0] || null;
+  },
+
+  async revokeByJti(jti) {
+    const result = await pool.query(
+      `UPDATE auth_sessions
+       SET revoked_at = COALESCE(revoked_at, NOW())
+       WHERE jti = $1
+       RETURNING *`,
+      [jti],
+    );
+    return result.rows[0] || null;
+  },
+
+  async revokeFamily(familyId) {
+    const result = await pool.query(
+      `UPDATE auth_sessions
+       SET revoked_at = COALESCE(revoked_at, NOW())
+       WHERE family_id = $1`,
+      [familyId],
+    );
+    return result.rowCount || 0;
+  },
+
+  async revokeAllForUser(userId) {
+    const result = await pool.query(
+      `UPDATE auth_sessions
+       SET revoked_at = COALESCE(revoked_at, NOW())
+       WHERE user_id = $1 AND revoked_at IS NULL`,
+      [userId],
+    );
+    return result.rowCount || 0;
+  },
+};

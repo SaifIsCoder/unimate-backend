@@ -36,7 +36,8 @@ export const refreshUnified = async (req, res) => {
 };
 
 export const logoutUnified = async (req, res) => {
-  return sendSuccess(res, { message: "Logged out successfully" });
+  const result = await authService.logoutUnified(req.body?.refreshToken);
+  return sendSuccess(res, result);
 };
 
 export const setPassword = async (req, res) => {

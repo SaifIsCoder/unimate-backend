@@ -3,6 +3,7 @@ import swaggerUi from "swagger-ui-express";
 import YAML from "yamljs";
 import path from "path";
 import { fileURLToPath } from "url";
+import env from "../config/env.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import userRoutes from "../modules/user/user.routes.js";
 import studentRoutes from "../modules/student/student.routes.js";
@@ -28,9 +29,10 @@ const router = express.Router();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const swaggerDocument = YAML.load(path.join(__dirname, "../docs/swagger.yaml"));
-
-router.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+if (!env.isProduction || process.env.ENABLE_SWAGGER_DOCS === "true") {
+  const swaggerDocument = YAML.load(path.join(__dirname, "../docs/swagger.yaml"));
+  router.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 router.get("/health", (req, res) => {
   return sendSuccess(res, { status: "ok" });

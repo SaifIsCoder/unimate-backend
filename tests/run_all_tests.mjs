@@ -10,6 +10,7 @@ const testFiles = [
   "ai-summaries.test.js",
   "relational_db_integrity.test.js",
   "security_rbac_and_isolation.test.js",
+  "security_hardening.test.js",
   "live_backend_e2e.test.js",
   "production-readiness.test.js",
 ];

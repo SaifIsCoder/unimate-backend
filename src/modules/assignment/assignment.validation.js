@@ -40,7 +40,7 @@ export const getAssignmentsQuery = Joi.object({
 });
 
 export const submitAssignmentSchema = Joi.object({
-  fileUrl: Joi.string().uri().allow(null, "").optional(),
+  fileUrl: Joi.string().uri({ scheme: ["http", "https"] }).allow(null, "").optional(),
   textContent: Joi.string().trim().allow(null, "").optional(),
 }).or("fileUrl", "textContent");
 
